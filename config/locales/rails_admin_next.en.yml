@@ -26,15 +26,15 @@ en:
     home:
       name: "Home"
     pagination:
-      previous: "&laquo; Prev"
-      next: "Next &raquo;"
-      truncate: "…"
+      end: "End of list"
+      error: "The next rows could not be loaded."
+      load_more: "Load more"
+      retry: "Retry"
     misc:
       search: "Search"
       filter: "Filter"
       reset_filters: "Reset filters"
       refresh: "Refresh"
-      show_all: "Show all"
       add_filter: "Add filter"
       bulk_menu_title: "Selected items"
       remove: "Remove"
