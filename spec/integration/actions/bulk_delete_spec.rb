@@ -210,6 +210,23 @@ RSpec.describe "BulkDelete action", type: :request do
     end
   end
 
+  context "when the audit adapter raises a refusal error after the destroy", active_record: true do
+    let!(:player) { FactoryBot.create(:player) }
+
+    before do
+      RailsAdminNext.config do |config|
+        config.audit_with :paper_trail
+      end
+      allow_any_instance_of(RailsAdminNext::Extensions::PaperTrail::AuditingAdapter).to receive(:delete_object).and_raise(ActiveRecord::RecordNotDestroyed)
+    end
+
+    it "lets the error escape instead of reporting the deleted record as refused" do
+      expect {
+        delete(bulk_delete_path(bulk_action: "bulk_delete", model_name: "player", bulk_ids: [player.id]))
+      }.to raise_error(ActiveRecord::RecordNotDestroyed)
+    end
+  end
+
   context "when a destroy raises an unexpected error mid-batch", active_record: true do
     # Created in reverse: the batch runs in the list's default id-descending order.
     let!(:failing) { FactoryBot.create(:player) }

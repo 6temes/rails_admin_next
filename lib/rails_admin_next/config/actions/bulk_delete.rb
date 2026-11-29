@@ -43,13 +43,15 @@ module RailsAdminNext
                   destroyed, not_destroyed = Array.wrap(@objects).partition do |object|
                     next false unless destroyable.call(object)
 
-                    object.destroy
+                    begin
+                      object.destroy
+                    rescue ActiveRecord::DeleteRestrictionError, ActiveRecord::InvalidForeignKey, ActiveRecord::RecordNotDestroyed
+                      next false
+                    end
                     next false unless object.destroyed?
 
                     @auditing_adapter&.delete_object(object, @abstract_model, _current_user)
                     true
-                  rescue ActiveRecord::DeleteRestrictionError, ActiveRecord::InvalidForeignKey, ActiveRecord::RecordNotDestroyed
-                    false
                   end
                 end
               end
