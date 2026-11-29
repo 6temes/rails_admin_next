@@ -53,6 +53,23 @@ document.addEventListener("change", (event) => {
     .forEach((checkbox) => (checkbox.checked = event.target.checked));
 });
 
+// A later batch can deliver a row already on screen when records were added
+// meanwhile, and Turbo swaps in the new, unticked copy: carry the tick over.
+// While select-all is ticked, the rows of each new batch arrive ticked too.
+document.addEventListener("turbo:before-stream-render", (event) => {
+  const stream = event.target;
+  if (stream.action !== "append" || stream.target !== "list_rows") return;
+  const all = document.querySelector("#list input.toggle")?.checked;
+  stream.templateElement.content
+    .querySelectorAll("tr[id] [name='bulk_ids[]']")
+    .forEach((checkbox) => {
+      const shown = document.querySelector(
+        `#${CSS.escape(checkbox.closest("tr").id)} [name='bulk_ids[]']`
+      );
+      if (all || shown?.checked) checkbox.setAttribute("checked", "");
+    });
+});
+
 // --- Index list: sortable column headers -------------------------------------
 document.addEventListener("click", (event) => {
   const header = event.target.closest("th.header");

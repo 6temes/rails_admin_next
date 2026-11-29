@@ -212,6 +212,21 @@ module RailsAdminNext
       model_config.abstract_model.all(options, scope)
     end
 
+    def render_history
+      if batch_request?(@history)
+        render partial: "rails_admin_next/main/batch", layout: false,
+          locals: {collection: @history, row_partial: "history_row", row_locals: {}, url_proc: helpers.method(:history_batch_url)}
+      else
+        render @action.template_name
+      end
+    end
+
+    # A request from a list's own next-batch frame, answered with the batch's rows alone. A host
+    # frame wrapping the list gets the whole page.
+    def batch_request?(collection)
+      request.headers["Turbo-Frame"].to_s.start_with?("list_batch_") && collection.respond_to?(:full_page?)
+    end
+
     def list_scopes
       @_list_scopes ||= @model_config.list.with(controller: self, view: view_context, object: @abstract_model.model.new).scopes
     end

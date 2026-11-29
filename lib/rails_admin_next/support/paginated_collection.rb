@@ -6,9 +6,8 @@ module RailsAdminNext
   # Wraps either a GearedPagination::Page (ActiveRecord lists, via
   # .from_recordset) or a manually built Array (the PaperTrail audit log, whose
   # VersionProxy objects are not an ActiveRecord::Relation) and exposes only the
-  # pagination contract the index/history views and the shared pager partial
-  # consume. Counting is lazy so the count-free "limited" pager can render
-  # prev/next without triggering a COUNT query.
+  # pagination contract the index and history views consume. Counting is lazy
+  # so a list can offer its next batch without triggering a COUNT query.
   class PaginatedCollection
     include Enumerable
 
@@ -24,7 +23,7 @@ module RailsAdminNext
 
     # total_count / total_pages may each be an Integer, nil, or a callable
     # returning one; callables are evaluated (and memoized) lazily on first read
-    # so the count-free pager never triggers a COUNT query. total_pages defaults
+    # so a list that never shows a count never triggers a COUNT query. total_pages defaults
     # to a value derived from total_count (see #total_pages).
     def initialize(records, current_page:, per_page:, total_count:, total_pages: nil)
       @records = records.to_a
@@ -71,7 +70,7 @@ module RailsAdminNext
     end
 
     # This page holds a full slice, so (without a COUNT) more records may
-    # follow — drives the count-free "limited" pager's next link.
+    # follow — decides whether a list offers its next batch.
     def full_page?
       size >= per_page
     end

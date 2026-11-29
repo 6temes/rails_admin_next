@@ -923,3 +923,33 @@ An auditing adapter may define `auditable?(abstract_model)`. When it answers fal
 `history_index` and `history_show` actions are hidden for that model. A custom adapter that does
 not define it keeps the History links on every model, as before. A `visible` block you configure
 on either history action replaces this check.
+
+## Lists load more rows as you scroll
+
+A model's list no longer shows page links. It loads the next batch of rows, `items_per_page`
+at a time, as the reader nears the bottom, with a "Load more" link and a retry link when a
+batch fails. The same applies to a model's history page and a record's history page. If the
+session has ended, the batch's redirect takes the reader to the sign-in page.
+
+There is no option to keep numbered pages. `limited_pagination` keeps its meaning: no COUNT.
+
+What else changes:
+
+- `?page=N` URLs still work and open at that batch: the list starts at page N and loads the
+  following batches from there.
+- The "Show all" link is gone. `all=true` still works, so existing URLs and "Export found"
+  are unaffected.
+- The record count moves above the table, with a thousands delimiter, in the same
+  `div.total-count`. Only the first batch of a list without `limited_pagination` runs a
+  COUNT, and a `limited_pagination` list shows no count.
+- Paginated lists now order by primary key (descending) after the sort, so
+  a record cannot appear on two pages or on none. A grouped relation is left alone.
+- The `_pagination` partial is removed, with the `admin.pagination.previous`, `next` and
+  `truncate` keys and `admin.misc.show_all`. A host view that renders it must drop it.
+- A custom auditing adapter's listing scrolls when it responds to `each`, `current_page` and
+  `full_page?` (true when the page is full, so more may follow), as
+  `RailsAdminNext::PaginatedCollection` does. A listing without `full_page?` shows its rows
+  with no way to load more.
+- The `turbo-rails` floor is now `>= 2.0`, the version the suite runs against.
+
+New locale keys, under `admin.pagination`: `end`, `error`, `load_more`, `retry`.
