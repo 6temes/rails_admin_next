@@ -172,6 +172,15 @@ RSpec.describe "Index action under infinite scroll", type: :request do
     end
   end
 
+  it "answers a host frame wrapping the list with the whole page", :aggregate_failures do
+    FactoryBot.create_list(:player, 25)
+    get index_path(model_name: "player"), headers: {"Turbo-Frame" => "host_frame"}
+
+    body = Capybara.string(response.body)
+    expect(body).to have_css("tbody#list_rows tr", count: 20)
+    expect(body).to have_no_css("turbo-stream")
+  end
+
   it "gives rows of a composite-key model a DOM id", composite_primary_keys: true do
     FactoryBot.create_list(:fanship, 2)
     visit index_path(model_name: "fanship")

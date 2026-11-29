@@ -236,9 +236,10 @@ module RailsAdminNext
       params[:all_matching].present? && @action.all_matching?
     end
 
-    # A frame request from a list's next-batch frame, answered with the batch's rows alone.
+    # A request from a list's own next-batch frame, answered with the batch's rows alone. A host
+    # frame wrapping the list gets the whole page.
     def batch_request?(collection)
-      turbo_frame_request? && collection.respond_to?(:full_page?)
+      request.headers["Turbo-Frame"].to_s.start_with?("list_batch_", "history_batch_") && collection.respond_to?(:full_page?)
     end
 
     def list_scopes
