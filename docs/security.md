@@ -71,9 +71,11 @@ end
 > - the `#loading` badge's positioning in the layout, the delete-notice `<li>` spacing, the
 >   polymorphic association select's float and the filtering multiselect's "new" link margin:
 >   static values, removable by moving them into the stylesheet;
-> - `display:none` on the form builder's legend for the default fieldset, on the file-upload
->   delete toggle and its checkbox, and on the multiple-file-upload keep and delete checkboxes:
->   hidden or conditional initial state, removable by switching to the `hidden` attribute;
+> - `display:none` on the `#loading` badge, on the form builder's legend for the default
+>   fieldset, on the file-upload delete toggle and its checkbox, and on the multiple-file-upload
+>   keep and delete checkboxes: hidden or conditional initial state, removable by switching to the
+>   `hidden` attribute. The badge and the delete toggle are shown by script setting
+>   `style.display = ""`, which cannot undo `hidden`, so that script must toggle `hidden` instead;
 > - the dashboard's `.progress` margin (static);
 > - two per-record dynamic values that genuinely resist removal: each dashboard progress bar's
 >   `width: N%` (it would need the nonced-`<style>` route or a native `<progress>` element) and
