@@ -11,6 +11,9 @@ export default class extends Controller {
   static values = { selectedCount: String };
 
   #refreshQueued = false;
+  // A later batch can deliver a row already on screen when records were added
+  // meanwhile; Turbo swaps in the new, unticked copy, which takes the old tick.
+  #tickedLeaving = new Set();
 
   #onPageshow = (event) => {
     if (event.persisted) this.#enableRows();
@@ -27,11 +30,13 @@ export default class extends Controller {
   }
 
   rowTargetConnected(row) {
-    if (this.#allMatching) row.checked = true;
+    if (this.#allMatching || this.#tickedLeaving.delete(row.value))
+      row.checked = true;
     this.#queueRefresh();
   }
 
-  rowTargetDisconnected() {
+  rowTargetDisconnected(row) {
+    if (row.checked) this.#tickedLeaving.add(row.value);
     this.#queueRefresh();
   }
 

@@ -90,6 +90,17 @@ RSpec.describe "Bulk selection under infinite scroll", type: :request do
         expect(bar).to have_no_button(/Select all/)
       end
 
+      it "keeps the tick on a row that the next batch delivers again", :aggregate_failures do
+        visit_one_batch
+        ticked = first("tbody#list_rows input[name='bulk_ids[]']").tap(&:check).value
+        # A batch of newer records shifts the second page back onto the first, ticked row included.
+        FactoryBot.create_list(:player, 20)
+        scroll_until("tbody#list_rows tr", minimum: 40)
+
+        expect(all("tbody#list_rows input[name='bulk_ids[]'][value='#{ticked}']").map(&:checked?)).to eq [true]
+        expect(bar).to have_css(".selection-count", text: "1 selected")
+      end
+
       it "ticks every loaded row from the header and offers every matching record", :aggregate_failures do
         visit_one_batch
         header.check
