@@ -29,6 +29,36 @@ RSpec.describe "HistoryShow action", type: :request, active_record: true do
     expect(all("table#history tbody tr").count).to eq(11)
   end
 
+  describe "under infinite scroll" do
+    def show_path = history_show_path(model_name: "paper_trail_test", id: paper_trail_test.id)
+
+    def batch(page_number) = fetch_batch(history_show_path(model_name: "paper_trail_test", id: paper_trail_test.id, page: page_number), page_number)
+
+    it "shows a lazy frame for page 2 that keeps the record id", :aggregate_failures do
+      visit show_path
+
+      expect(all("tbody#list_rows tr").count).to eq 20
+      expect(page).to have_no_css("ul.pagination")
+      expect(link_target(find("table#history + turbo-frame#list_batch_2")["data-infinite-scroll-src-value"])).to eq [show_path, {"page" => "2"}]
+    end
+
+    it "answers a frame request for page 2 with the remaining 11 versions and the end marker", :aggregate_failures do
+      body = batch(2)
+
+      expect(body).to have_css("turbo-frame#list_batch_2 > turbo-stream[action='append'][target='list_rows']")
+      expect(batch_rows(body).size).to eq 11
+      expect(body).to have_css("turbo-frame#list_batch_2 .list-end")
+      expect(body).to have_css("turbo-frame", count: 1)
+    end
+
+    it "chains a batch to the next one on the record's own history" do
+      RailsAdminNext.config.default_items_per_page = 10
+      body = batch(2)
+
+      expect(link_target(body.find("turbo-frame#list_batch_2 turbo-frame#list_batch_3")["data-infinite-scroll-src-value"])).to eq [show_path, {"page" => "3"}]
+    end
+  end
+
   context "with a model PaperTrail does not version" do
     let(:team) { FactoryBot.create :team }
 
