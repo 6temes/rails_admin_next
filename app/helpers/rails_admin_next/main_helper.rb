@@ -2,7 +2,6 @@
 
 module RailsAdminNext
   module MainHelper
-    # The filter box's operator labels, keyed by the operator a filter param carries.
     FILTER_OPERATOR_LABELS = {
       "_blank" => "is_blank", "_not_null" => "is_present", "_null" => "is_blank", "_present" => "is_present",
       "ends_with" => "ends_with", "is" => "is_exactly", "last_week" => "last_week", "like" => "contains",
@@ -48,6 +47,10 @@ module RailsAdminNext
       safe_join(URI.decode_www_form(request.params.slice("query", "f", "sort", "sort_reverse").to_query).map { |name, value| hidden_field_tag name, value, id: nil })
     end
 
+    def scope_label(scope)
+      I18n.t("admin.scopes.#{@abstract_model.to_param}.#{scope}", default: I18n.t("admin.scopes.#{scope}", default: scope.to_s.titleize))
+    end
+
     # What selects an all-matching bulk delete: the search query, each filter as field, operator
     # and value, and the scope tab, or the whole model when nothing narrows the list.
     def bulk_delete_filter_summary
@@ -63,8 +66,7 @@ module RailsAdminNext
         end
       end
       if params[:scope].present? && params[:scope] != "_all"
-        scope = I18n.t("admin.scopes.#{@abstract_model.to_param}.#{params[:scope]}", default: I18n.t("admin.scopes.#{params[:scope]}", default: params[:scope].titleize))
-        items << t("admin.form.bulk_delete_scope", tab: scope)
+        items << t("admin.form.bulk_delete_scope", tab: scope_label(params[:scope]))
       end
       return tag.p(t("admin.form.bulk_delete_everything", model_label: @model_config.label)) if items.empty?
 

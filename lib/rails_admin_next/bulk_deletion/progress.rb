@@ -10,6 +10,7 @@ module RailsAdminNext
       # A slice that has written and then stays quiet this long has died with its process. Before
       # any slice writes, the same wait tells a long queue apart from a cache the jobs do not share.
       QUIET_LIMIT = 5.minutes
+      SESSION_KEY = :rails_admin_next_bulk_deletions
 
       Summary = Data.define(:state, :model_name, :total, :done, :deleted, :failed, :gone, :list_path) do
         def self.unavailable = new(state: :unavailable, model_name: nil, total: 0, done: 0, deleted: 0, failed: 0, gone: 0, list_path: nil)

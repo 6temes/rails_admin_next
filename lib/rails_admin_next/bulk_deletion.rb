@@ -55,7 +55,7 @@ module RailsAdminNext
     # attempt's counts instead of finding its records gone.
     def destroy(authorize: nil, audit: nil, progress: nil, start: Counts.zero)
       counts = start.dup
-      each_record(@keys.drop(counts.done)) do |record|
+      each_record(@keys.drop(counts.done)) do |_key, record|
         if record.nil?
           counts.gone += 1
         elsif destroyed?(record, authorize)
@@ -72,32 +72,26 @@ module RailsAdminNext
     # The keys a background delete may hand to its jobs, and how many the reader may not
     # delete. A key whose record is gone stays, so the job counts it as already gone.
     def authorized_keys(authorize)
-      keys = @keys.each
       kept = []
       refused = 0
-      each_record(@keys) do |record|
-        key = keys.next
-        (record.nil? || authorize.call(record)) ? kept << key : refused += 1
-      end
+      each_record(@keys) { |key, record| (record.nil? || authorize.call(record)) ? kept << key : refused += 1 }
       [kept, refused]
     end
 
-    # Yields each key's record in key order, or nil for a key whose record is gone.
+    private
+
     def each_record(keys)
       keys.each_slice(CHUNK_SIZE) do |chunk|
         records = @model.unscoped.where(@model.primary_key => chunk).index_by(&:id)
-        chunk.each { yield records[it] }
+        chunk.each { yield it, records[it] }
       end
     end
-
-    private
 
     def destroyed?(record, authorize)
       return false if authorize && !authorize.call(record)
 
       record.destroy
       record.destroyed?
-    # Refusals the database or the model makes for one record; the walk goes on past them.
     rescue ActiveRecord::DeleteRestrictionError, ActiveRecord::InvalidForeignKey, ActiveRecord::RecordNotDestroyed
       false
     end

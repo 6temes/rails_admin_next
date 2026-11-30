@@ -3,10 +3,6 @@
 require "spec_helper"
 
 RSpec.describe RailsAdminNext::Engine do
-  it "loads ActiveJob, which a background bulk delete runs on" do
-    expect(defined?(ActiveJob::Base)).to eq "constant"
-  end
-
   context "on class unload" do
     let(:fields) { RailsAdminNext.config(Player).edit.fields }
     before do

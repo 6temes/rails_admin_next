@@ -19,7 +19,7 @@ module RailsAdminNext
 
       attributed(whodunnit) do
         BulkDeletion.new(AbstractModel.new(model_name), keys).destroy(start: counts, progress: lambda { |latest|
-          counts = latest.dup
+          counts = latest
           if (counts.done % REPORT_EVERY).zero? || reported_at < REPORT_INTERVAL.ago
             report.call(:running)
             reported_at = Time.current

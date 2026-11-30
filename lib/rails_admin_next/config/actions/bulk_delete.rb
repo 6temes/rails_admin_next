@@ -73,7 +73,7 @@ module RailsAdminNext
                 ActiveJob.perform_all_later(slices.each_with_index.map { |slice, index| RailsAdminNext::BulkDeleteJob.new(@abstract_model.model_name, slice, progress_id, index, whodunnit) })
 
                 if RailsAdminNext::BulkDeletion::Progress.working_cache?
-                  session[:rails_admin_next_bulk_deletions] = [*session[:rails_admin_next_bulk_deletions], progress_id]
+                  session[RailsAdminNext::BulkDeletion::Progress::SESSION_KEY] = [*session[RailsAdminNext::BulkDeletion::Progress::SESSION_KEY], progress_id]
                 else
                   flash[:notice] = t("admin.flash.bulk_delete_background", name: labelled.call(keys.size))
                 end

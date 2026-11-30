@@ -186,11 +186,13 @@ module RailsAdminNext
     # One banner per background delete the reader started. An id leaves the session once a
     # full page has shown its final result, so polls alone never drop a banner unseen.
     def bulk_deletion_banners
-      ids = session[:rails_admin_next_bulk_deletions]
+      key = RailsAdminNext::BulkDeletion::Progress::SESSION_KEY
+      ids = session[key]
       return if ids.blank?
 
       banners = ids.map { [it, RailsAdminNext::BulkDeletion::Progress.summary(it)] }
-      session[:rails_admin_next_bulk_deletions] = banners.reject { it.last.terminal? }.map(&:first).presence
+      running = banners.reject { it.last.terminal? }.map(&:first)
+      session[key] = running.presence if running != ids
       safe_join(banners.map { |id, summary| render("rails_admin_next/bulk_deletions/banner", id:, summary:) })
     end
 
