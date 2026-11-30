@@ -307,6 +307,28 @@ RSpec.describe "RailsAdminNext ActionPolicy Authorization", type: :request do
           expect(@player_model.get(@retired.id)).not_to be_nil
           expect(flash[:error]).to eq "1 Player failed to be deleted"
         end
+
+        it "bulk destroy in the background enqueues only the keys destroy? allows and reports the refusals as failed", :aggregate_failures do
+          FactoryBot.create_list :player, 6
+          FactoryBot.create_list :player, 2, suspended: true
+          RailsAdminNext.config do |c|
+            c.actions do
+              dashboard
+              index
+              bulk_delete { background_threshold 5 }
+            end
+          end
+          post bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true")
+          digest = Nokogiri::HTML(response.body).at_css("input[name=confirmed_digest]")["value"]
+
+          allowed = Player.where(retired: false, suspended: false).count
+          refused = Player.where(retired: false, suspended: true).count
+          delete bulk_delete_path(model_name: "player", all_matching: "true", confirmed_digest: digest)
+
+          expect(enqueued_jobs.flat_map { it["arguments"][1] }).to match_array Player.where(retired: false, suspended: false).ids
+          perform_enqueued_jobs
+          expect(RailsAdminNext::BulkDeletion::Progress.summary(session[:rails_admin_next_bulk_deletions].sole)).to have_attributes(deleted: allowed, failed: refused)
+        end
       end
 
       it "does not let a tab that drops conditions destroy records outside the scope" do

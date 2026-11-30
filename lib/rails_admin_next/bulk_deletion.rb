@@ -29,6 +29,23 @@ module RailsAdminNext
       Digest::SHA256.hexdigest(JSON.generate(keys.map { abstract_model.format_id(it).to_s }.sort))
     end
 
+    # Job arguments land in a backend's TEXT column (64 KB on MySQL for Solid Queue), so each
+    # slice stays well under it.
+    SLICE_BYTES = 32_768
+
+    def self.slices(keys)
+      bytes = 0
+      keys.each_with_object([[]]) do |key, slices|
+        size = JSON.generate(key).bytesize + 1
+        if slices.last.any? && bytes + size > SLICE_BYTES
+          slices << []
+          bytes = 0
+        end
+        slices.last << key
+        bytes += size
+      end
+    end
+
     def initialize(abstract_model, keys)
       @model = abstract_model.model
       @keys = keys
@@ -50,6 +67,19 @@ module RailsAdminNext
         progress&.call(counts)
       end
       counts
+    end
+
+    # The keys a background delete may hand to its jobs, and how many the reader may not
+    # delete. A key whose record is gone stays, so the job counts it as already gone.
+    def authorized_keys(authorize)
+      keys = @keys.each
+      kept = []
+      refused = 0
+      each_record(@keys) do |record|
+        key = keys.next
+        (record.nil? || authorize.call(record)) ? kept << key : refused += 1
+      end
+      [kept, refused]
     end
 
     # Yields each key's record in key order, or nil for a key whose record is gone.

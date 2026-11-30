@@ -143,6 +143,30 @@ RSpec.describe "RailsAdminNext PaperTrail auditing", active_record: true do
     end
   end
 
+  describe "a background bulk delete", type: :request do
+    it "attributes each destroy version to the submitting user" do
+      user = FactoryBot.create :user
+      RailsAdminNext.config do |c|
+        c.authenticate_with { warden.authenticate! scope: :user }
+        c.current_user_method(&:current_user)
+        c.actions do
+          dashboard
+          index
+          bulk_delete { background_threshold 0 }
+        end
+      end
+      login_as user
+      records = FactoryBot.create_list(:paper_trail_test, 2)
+
+      with_versioning do
+        delete bulk_delete_path(model_name: "paper_trail_test", bulk_ids: records.map(&:id))
+        perform_enqueued_jobs
+      end
+
+      expect(PaperTrail::Version.where(item_type: "PaperTrailTest", event: "destroy").pluck(:whodunnit)).to eq [user.id.to_s] * 2
+    end
+  end
+
   context "with a normal PaperTrail model" do
     let(:paper_class_name) { "PaperTrailTest" }
     let(:paper_factory) { :paper_trail_test }

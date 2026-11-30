@@ -67,6 +67,7 @@ en:
       error: "%{name} failed to be %{action}"
       delete_restricted: "%{name} failed to be deleted: %{reason}"
       noaction: "No actions were taken"
+      bulk_delete_background: "%{name} are being deleted in the background."
       bulk_delete_changed: "The matching records changed since this confirmation was shown, so nothing was deleted. Check the new set and confirm again."
       bulk_delete_nothing_left: "Nothing was left to delete"
       model_not_found: "Model '%{model}' could not be found"

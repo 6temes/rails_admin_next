@@ -443,6 +443,97 @@ RSpec.describe "BulkDelete action", type: :request do
     end
   end
 
+  describe "deleting in the background" do
+    let!(:players) { FactoryBot.create_list(:player, 4) }
+
+    def threshold(value)
+      RailsAdminNext.config do |config|
+        config.actions do
+          dashboard
+          index
+          bulk_delete { background_threshold value }
+        end
+      end
+    end
+
+    def confirm_and_submit(**params)
+      post(bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true", **params))
+      submit_confirmation
+    end
+
+    it "deletes 500 records in the request by default" do
+      expect(RailsAdminNext::Config::Actions.find(:bulk_delete).background_threshold).to eq 500
+    end
+
+    it "deletes a set at the threshold in the request and enqueues nothing", :aggregate_failures do
+      threshold 4
+      expect { confirm_and_submit }.not_to have_enqueued_job(RailsAdminNext::BulkDeleteJob)
+      expect(Player.count).to eq 0
+    end
+
+    it "enqueues a set above the threshold and deletes nothing until the jobs run", :aggregate_failures do
+      threshold 3
+      expect { confirm_and_submit }.to have_enqueued_job(RailsAdminNext::BulkDeleteJob).exactly(1)
+      expect(Player.count).to eq 4
+      expect(response).to redirect_to(index_path(model_name: "player"))
+
+      perform_enqueued_jobs
+      expect(Player.count).to eq 0
+    end
+
+    it "redirects to the list the reader came from" do
+      threshold 3
+      post(bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true", return_to: "/admin/player?query=x"))
+      submit_confirmation
+      expect(response).to redirect_to("/admin/player?query=x")
+    end
+
+    it "enqueues an explicit selection above the threshold too" do
+      threshold 3
+      post(bulk_action_path(bulk_action: "bulk_delete", model_name: "player", bulk_ids: players.map(&:id)))
+      expect { submit_confirmation }.to have_enqueued_job(RailsAdminNext::BulkDeleteJob)
+    end
+
+    it "deletes a set of any size in the request with an infinite threshold" do
+      threshold Float::INFINITY
+      expect { confirm_and_submit }.not_to have_enqueued_job
+      expect(Player.count).to eq 0
+    end
+
+    it "cuts a large key set into slices, every key in exactly one", :aggregate_failures do
+      threshold 0
+      stub_const("RailsAdminNext::BulkDeletion::SLICE_BYTES", 1)
+      confirm_and_submit
+
+      slices = enqueued_jobs.select { it["job_class"] == "RailsAdminNext::BulkDeleteJob" }.map { it["arguments"][1] }
+      expect(slices.size).to eq 4
+      expect(slices.flatten).to match_array players.map(&:id)
+    end
+
+    it "enqueues every confirmed key when no authorization adapter is configured" do
+      threshold 0
+      confirm_and_submit
+      expect(enqueued_jobs.flat_map { it["arguments"][1] }).to match_array players.map(&:id)
+    end
+
+    it "keeps the id in the session so the next page can show the progress" do
+      threshold 0
+      confirm_and_submit
+      expect(session[:rails_admin_next_bulk_deletions].size).to eq 1
+    end
+
+    it "still enqueues and says the records are being deleted when the cache keeps nothing", :aggregate_failures do
+      threshold 0
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::NullStore.new)
+      confirm_and_submit
+
+      expect(flash[:notice]).to eq "4 Players are being deleted in the background."
+      expect(session[:rails_admin_next_bulk_deletions]).to be_nil
+      perform_enqueued_jobs
+      expect(Player.count).to eq 0
+    end
+  end
+
   describe "explicit selections" do
     let!(:players) { FactoryBot.create_list(:player, 3) }
 

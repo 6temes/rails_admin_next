@@ -514,6 +514,45 @@ RSpec.describe "RailsAdminNext Pundit Authorization", type: :request do
         expect(flash[:success]).to eq "1 Player successfully deleted"
         expect(flash[:error]).to eq "1 Player failed to be deleted"
       end
+
+      it "DELETE /admin/player/bulk_delete in the background enqueues only the keys destroy? allows and reports the refusals as failed", :aggregate_failures do
+        FactoryBot.create_list :player, 6, retired: false
+        FactoryBot.create_list :player, 2, suspended: true
+        RailsAdminNext.config do |c|
+          c.actions do
+            dashboard
+            index
+            bulk_delete { background_threshold 5 }
+          end
+        end
+        post bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true")
+        digest = Nokogiri::HTML(response.body).at_css("input[name=confirmed_digest]")["value"]
+
+        allowed = Player.where(retired: false, suspended: false).count
+        refused = Player.where(retired: false, suspended: true).count
+        delete bulk_delete_path(model_name: "player", all_matching: "true", confirmed_digest: digest)
+
+        enqueued = enqueued_jobs.flat_map { it["arguments"][1] }
+        expect(enqueued).to match_array Player.where(retired: false, suspended: false).ids
+        perform_enqueued_jobs
+        expect(RailsAdminNext::BulkDeletion::Progress.summary(session[:rails_admin_next_bulk_deletions].sole)).to have_attributes(state: :finished, deleted: allowed, failed: refused, total: allowed + refused)
+      end
+
+      it "DELETE /admin/player/bulk_delete in the background enqueues nothing when destroy? refuses every record", :aggregate_failures do
+        RailsAdminNext.config do |c|
+          c.actions do
+            dashboard
+            index
+            bulk_delete { background_threshold 0 }
+          end
+        end
+
+        delete bulk_delete_path(model_name: "player", bulk_ids: [suspended_player.id])
+
+        expect(enqueued_jobs).to be_empty
+        expect(session[:rails_admin_next_bulk_deletions]).to be_nil
+        expect(flash[:error]).to eq "1 Player failed to be deleted"
+      end
     end
 
     it "DELETE /admin/player/bulk_delete asks each record the bulk action's own authorization_key", :aggregate_failures do
