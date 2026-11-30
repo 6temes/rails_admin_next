@@ -453,7 +453,8 @@ RSpec.describe RailsAdminNext::ApplicationHelper, type: :helper do
         @abstract_model = RailsAdminNext::AbstractModel.new(Team)
         result = helper.bulk_menu
 
-        expect(result).to match("zorg_action")
+        expect(result).to match('data-bulk-action="zorg_action"')
+        expect(result).not_to match("data-action=\"zorg_action\"")
         expect(result).to match("Zorg all these Teams")
         expect(result).to match("blub")
         expect(result).to match("Blub all these Teams")

@@ -1,6 +1,6 @@
 // Document-level page interactions: global, delegated behaviors with no single
-// host element (a select-all in the table head, the bulk-action menu in the
-// navbar, sortable column headers, the export field pickers), so they stay
+// host element (the bulk-action menu links, sortable column headers, the
+// export field pickers), so they stay
 // plain delegated DOM listeners rather than per-element Stimulus controllers.
 // Field/widget behaviors (datetime, file upload, rich text, the inline-edit
 // modal) are Stimulus controllers instead.
@@ -45,31 +45,6 @@ document.addEventListener("click", (event) => {
     form.setAttribute("novalidate", "true");
 });
 
-// --- Index list: select-all bulk checkboxes ----------------------------------
-document.addEventListener("change", (event) => {
-  if (!event.target.matches("#list input.toggle")) return;
-  document
-    .querySelectorAll("#list [name='bulk_ids[]']")
-    .forEach((checkbox) => (checkbox.checked = event.target.checked));
-});
-
-// A later batch can deliver a row already on screen when records were added
-// meanwhile, and Turbo swaps in the new, unticked copy: carry the tick over.
-// While select-all is ticked, the rows of each new batch arrive ticked too.
-document.addEventListener("turbo:before-stream-render", (event) => {
-  const stream = event.target;
-  if (stream.action !== "append" || stream.target !== "list_rows") return;
-  const all = document.querySelector("#list input.toggle")?.checked;
-  stream.templateElement.content
-    .querySelectorAll("tr[id] [name='bulk_ids[]']")
-    .forEach((checkbox) => {
-      const shown = document.querySelector(
-        `#${CSS.escape(checkbox.closest("tr").id)} [name='bulk_ids[]']`
-      );
-      if (all || shown?.checked) checkbox.setAttribute("checked", "");
-    });
-});
-
 // --- Index list: sortable column headers -------------------------------------
 document.addEventListener("click", (event) => {
   const header = event.target.closest("th.header");
@@ -84,7 +59,7 @@ document.addEventListener("click", (event) => {
   if (!link) return;
   event.preventDefault();
   const action = document.getElementById("bulk_action");
-  if (action) action.value = link.dataset.action;
+  if (action) action.value = link.dataset.bulkAction;
   // Native submit (full navigation): the bulk action renders its confirmation
   // page with a 200, which Turbo's form handling would reject as "must
   // redirect".

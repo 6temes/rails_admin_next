@@ -103,7 +103,7 @@
 
 /* === Admin skin: layout and navbar ====================================== */
 body.rails_admin {
-  padding-top: 3.275rem;
+  padding-top: var(--ra-navbar-height);
   .navbar .edit_user_root_link {
     position: relative;
     img {
@@ -462,6 +462,49 @@ body.rails_admin #sidescroll {
 body.rails_admin .pagination .page-item {
   white-space: nowrap;
 }
+/* Pinned under the navbar while any row is ticked. It sits outside #sidescroll
+   so a wide table scrolls sideways under it. */
+body.rails_admin .selection-bar {
+  display: none;
+  position: sticky;
+  top: var(--ra-navbar-height);
+  z-index: 4;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  min-height: var(--ra-selection-bar-height);
+  margin-bottom: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  background-color: var(--ra-body-bg);
+  border-bottom: 1px solid var(--ra-border-color);
+  .selection-count,
+  .selection-menu {
+    white-space: nowrap;
+  }
+  .selection-clear {
+    padding: 0;
+  }
+  .selection-menu {
+    margin-inline-start: auto;
+  }
+}
+/* On a phone the count and the menu keep the first line; Clear selection
+   takes the next one. */
+@media (max-width: 575.98px) {
+  body.rails_admin .selection-bar .selection-clear {
+    order: 1;
+  }
+}
+body.rails_admin
+  #bulk_form:has(input[name="bulk_ids[]"]:checked)
+  .selection-bar {
+  display: flex;
+}
+html:has(body.rails_admin #bulk_form input[name="bulk_ids[]"]:checked) {
+  scroll-padding-top: calc(
+    var(--ra-navbar-height) + var(--ra-selection-bar-height) + 0.5rem
+  );
+}
 /* The next-batch frame under an infinite-scroll list: its link while idle,
    the loading text while Turbo marks the frame busy, and the error beside the
    link (relabelled Retry) once a load failed. The error is a live region, so
@@ -511,14 +554,14 @@ body.rails_admin .admin-footer {
   body.rails_admin .admin-main {
     display: flex;
     flex-direction: column;
-    min-height: calc(100dvh - 3.275rem);
+    min-height: calc(100dvh - var(--ra-navbar-height));
   }
   body.rails_admin .admin-main > .admin-footer {
     margin-top: auto;
   }
   body.rails_admin .sidebar.btn-toggle-nav {
     position: fixed;
-    top: 3.275rem;
+    top: var(--ra-navbar-height);
     bottom: 0;
     overflow-y: auto;
     /* Sidebar scrolling stops at its own ends instead of chaining to the

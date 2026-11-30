@@ -5,10 +5,8 @@ const ITEM = ".dropdown-item";
 // Menu button (WAI-ARIA APG) on a native popover. The toggle is a
 // <button popovertarget> and the menu carries popover="auto", so the platform
 // owns the top layer, click-to-toggle, and outside-click/Escape light
-// dismissal (do NOT reimplement those). The controller lives on the toggle;
-// its menu is the next sibling (`.dropdown-menu`), so the menu items stay out
-// of Stimulus's action-parsing scope — important because the bulk-action
-// items carry their own `data-action` attribute read by interactions.js.
+// dismissal (do NOT reimplement those). The controller lives on the toggle
+// and its menu is the next sibling (`.dropdown-menu`).
 //
 // What is left for JS:
 //   - ArrowDown/ArrowUp on the closed toggle open the menu onto its
@@ -58,8 +56,12 @@ export default class extends Controller {
     return this.element.nextElementSibling;
   }
 
+  // Only items a reader can see: a menu can hide entries with CSS, and the
+  // arrow keys must never land on one.
   get #items() {
-    return Array.from(this.#menu.querySelectorAll(ITEM));
+    return Array.from(this.#menu.querySelectorAll(ITEM)).filter((item) =>
+      item.checkVisibility()
+    );
   }
 
   // Popover toggle events fire for every show/hide path — the toggle button,
