@@ -35,6 +35,11 @@ module RailsAdminNext
       index_path(list_params.except(:page).merge(page:))
     end
 
+    # From request.params, not list_params: a bulk confirmation receives the filter in the posted body.
+    def list_filter_hidden_fields
+      safe_join(URI.decode_www_form(request.params.slice("query", "f", "sort", "sort_reverse").to_query).map { |name, value| hidden_field_tag name, value, id: nil })
+    end
+
     # Built from the request path rather than url_for, which reads routing options such as
     # script_name out of a symbolized query hash.
     def history_batch_url(page)

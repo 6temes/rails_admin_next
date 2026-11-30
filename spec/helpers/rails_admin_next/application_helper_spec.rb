@@ -465,6 +465,24 @@ RSpec.describe RailsAdminNext::ApplicationHelper, type: :helper do
         expect(result_2).not_to match("blub")
         expect(result_2).not_to match("Blub all these Players")
       end
+
+      it "marks only the links whose action acts on every matching record", :aggregate_failures do
+        RailsAdminNext.config do |config|
+          config.actions do
+            index
+            export
+            collection :zorg do
+              bulkable true
+            end
+          end
+        end
+        RailsAdminNext::AbstractModel.all
+
+        @abstract_model = RailsAdminNext::AbstractModel.new(Team)
+        links = Nokogiri::HTML.fragment(helper.bulk_menu).css(".bulk-link").to_h { [it["data-bulk-action"], it.key?("data-all-matching")] }
+
+        expect(links).to eq("export" => true, "zorg" => false)
+      end
     end
 
     describe "#edit_user_link" do
