@@ -342,6 +342,14 @@ RSpec.describe "BulkDelete action", type: :request do
       expect(summary).to include("Search: Smithfield", "Name Contains Smith", "Scope: Retired")
     end
 
+    it "labels the operators boolean and number filters post, not their raw tokens", :aggregate_failures do
+      number = smiths.first.number.to_s
+      confirm_all_matching(f: {retired: {"1" => {v: "_present"}}, injured: {"2" => {v: "false"}}, number: {"3" => {o: "default", v: [number, "", ""]}}})
+
+      expect(summary).to include("Retired Is present", "Injured False", "Number #{number}")
+      expect(summary).not_to include("_present", "Default")
+    end
+
     it "says every record is selected when nothing narrows the list" do
       confirm_all_matching(query: "")
       expect(summary).to include("every Player")
@@ -514,6 +522,18 @@ RSpec.describe "BulkDelete action", type: :request do
       threshold 0
       confirm_and_submit
       expect(enqueued_jobs.flat_map { it["arguments"][1] }).to match_array players.map(&:id)
+    end
+
+    it "reports a slice the queue refused as stopped rather than waiting on it", :aggregate_failures do
+      threshold 0
+      stub_const("RailsAdminNext::BulkDeletion::SLICE_BYTES", 1)
+      allow(ActiveJob::Base.queue_adapter).to receive(:enqueue_all) do |jobs|
+        jobs.drop(1).each { it.successfully_enqueued = true }
+        jobs.size - 1
+      end
+      confirm_and_submit
+
+      expect(RailsAdminNext::BulkDeletion::Progress.summary(session[:rails_admin_next_bulk_deletions].last).state).to eq :stopped
     end
 
     it "keeps the id in the session so the next page can show the progress" do

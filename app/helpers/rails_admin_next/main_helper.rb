@@ -4,9 +4,9 @@ module RailsAdminNext
   module MainHelper
     FILTER_OPERATOR_LABELS = {
       "_blank" => "is_blank", "_not_null" => "is_present", "_null" => "is_blank", "_present" => "is_present",
-      "ends_with" => "ends_with", "is" => "is_exactly", "last_week" => "last_week", "like" => "contains",
+      "ends_with" => "ends_with", "false" => "false", "is" => "is_exactly", "last_week" => "last_week", "like" => "contains",
       "not_like" => "does_not_contain", "starts_with" => "starts_with", "this_week" => "this_week",
-      "today" => "today", "yesterday" => "yesterday"
+      "today" => "today", "true" => "true", "yesterday" => "yesterday"
     }.freeze
 
     def rails_admin_form_for(*args, &)
@@ -61,8 +61,11 @@ module RailsAdminNext
         filters.each_value do |filter|
           next if filter["disabled"].present? || filter["o"] == "_discard"
 
-          operator = filter["o"].presence && t("admin.js.#{FILTER_OPERATOR_LABELS.fetch(filter["o"], filter["o"])}", default: filter["o"].humanize)
-          items << [label, operator, Array(filter["v"]).compact_blank.join(" – ")].compact_blank.join(" ")
+          operator, values = filter["o"], Array(filter["v"]).compact_blank
+          # Boolean and enum filters post their operator token as the value, as the statement builder reads it.
+          operator, values = values.first, [] if operator.blank? && values.one? && FILTER_OPERATOR_LABELS.key?(values.first)
+          operator_label = operator.presence && operator != "default" && t("admin.js.#{FILTER_OPERATOR_LABELS.fetch(operator, operator)}", default: operator.humanize)
+          items << [label, operator_label, values.join(" – ")].compact_blank.join(" ")
         end
       end
       if params[:scope].present? && params[:scope] != "_all"

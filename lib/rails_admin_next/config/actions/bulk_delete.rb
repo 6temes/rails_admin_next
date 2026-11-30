@@ -70,7 +70,13 @@ module RailsAdminNext
                 list_path = index_path(request.params.slice("query", "f", "scope", "sort", "sort_reverse")) if all_matching?
                 progress_id = RailsAdminNext::BulkDeletion::Progress.start(model_name: @abstract_model.model_name, total: keys.size, refused:, slices: slices.size, list_path:)
                 whodunnit = ::PaperTrail.request.whodunnit if defined?(::PaperTrail)
-                ActiveJob.perform_all_later(slices.each_with_index.map { |slice, index| RailsAdminNext::BulkDeleteJob.new(@abstract_model.model_name, slice, progress_id, index, whodunnit) })
+                jobs = slices.each_with_index.map { |slice, index| RailsAdminNext::BulkDeleteJob.new(@abstract_model.model_name, slice, progress_id, index, whodunnit) }
+                ActiveJob.perform_all_later(jobs)
+                # perform_all_later swallows a refused enqueue, and a slice that never runs never
+                # writes its entry, so the banner would wait on it until the meta entry expires.
+                jobs.each_with_index.reject { |job, _| job.successfully_enqueued? }.each do |_, index|
+                  RailsAdminNext::BulkDeletion::Progress.write_slice(progress_id, index, RailsAdminNext::BulkDeletion::Counts.zero, state: :errored)
+                end
 
                 if RailsAdminNext::BulkDeletion::Progress.working_cache?
                   session[RailsAdminNext::BulkDeletion::Progress::SESSION_KEY] = [*session[RailsAdminNext::BulkDeletion::Progress::SESSION_KEY], progress_id]
