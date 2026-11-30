@@ -1016,8 +1016,8 @@ the action, so an action that must ask a per-record rule checks each record with
 with a redirect and the "No actions were taken" notice. `all_matching?` is false by default.
 
 New locale keys, under `admin.misc`: `all_matching_selected`,
-`all_matching_selected_uncounted`, `loaded_selected_count`, `select_all_matching`,
-`select_all_matching_uncounted`.
+`all_matching_selected_uncounted`, `loaded_selected_count`, `select_all_matches`,
+`select_all_matches_uncounted`, `select_all_matching`, `select_all_matching_uncounted`.
 
 ## Bulk delete confirms the exact set it deletes
 
@@ -1052,7 +1052,7 @@ A confirmed set larger than the bulk delete action's `background_threshold` (500
 is destroyed by `RailsAdminNext::BulkDeleteJob` on the host's ActiveJob adapter, whatever it
 is, Rails' default `:async` included. The engine now requires `active_job/railtie`, so a host
 that left it out needs no setup. The reader returns to the list, where a banner shows the
-records done out of the total, refreshes every two seconds, and ends with the deleted and
+records done out of the total, refreshes every two seconds while the tab is visible, and ends with the deleted and
 failed counts. To keep every delete in the request:
 
 ```ruby
