@@ -88,16 +88,17 @@
       <% end %>
     </ul>
   <% end %>
-  <% unless @model_config.list.limited_pagination %>
-    <% total_count = @objects.respond_to?(:total_count) ? @objects.total_count.to_i : @objects.to_a.size %>
+  <% total_count = (@objects.respond_to?(:total_count) ? @objects.total_count.to_i : @objects.to_a.size) unless @model_config.list.limited_pagination %>
+  <% if total_count %>
     <div class="total-count">
       <%= "#{number_with_delimiter(total_count)} #{@model_config.pluralize(total_count).downcase}" %>
     </div>
   <% end %>
   <%= form_tag bulk_action_path(model_name: @abstract_model.to_param), method: :post, id: "bulk_form", class: ["form", "mb-3"], data: ({
         controller: "bulk-selection",
-        action: "turbo:before-stream-render@document->bulk-selection#carryTicks",
+        action: "turbo:before-stream-render@document->bulk-selection#carryTicks formdata->bulk-selection#dropIds",
         bulk_selection_selected_count_value: t("admin.misc.selected_count"),
+        bulk_selection_loaded_selected_count_value: t("admin.misc.loaded_selected_count"),
         bulk_selection_rows_selected_message_value: t("admin.misc.selection_announcements.rows_selected"),
         bulk_selection_all_loaded_message_value: t("admin.misc.selection_announcements.all_loaded"),
         bulk_selection_cleared_message_value: t("admin.misc.selection_announcements.cleared")
@@ -112,7 +113,7 @@
       </p>
     <% end %>
     <% if checkboxes %>
-      <%= render "selection_bar" %>
+      <%= render "selection_bar", total_count: %>
       <%# Outside the bar, which is display: none while nothing is ticked: a hidden region announces nothing. %>
       <div class="visually-hidden selection-announcement" role="status" data-bulk-selection-target="announcement"></div>
     <% end %>

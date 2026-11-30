@@ -50,8 +50,13 @@ en:
       time_ago: "%{time} ago"
       ago: "ago"
       more: "Plus %{count} more %{models_name}"
+      all_matching_selected: "All %{count} matching %{models_name} are selected"
+      all_matching_selected_uncounted: "All matching %{models_name} are selected"
       clear_selection: "Clear selection"
+      loaded_selected_count: "%{count} loaded rows selected"
       select_all_loaded: "Select every loaded row"
+      select_all_matching: "Select all %{count} matching %{models_name}"
+      select_all_matching_uncounted: "Select all matching %{models_name}"
       selected_count: "%{count} selected"
       selection_announcements:
         all_loaded: "All %{count} loaded rows selected"

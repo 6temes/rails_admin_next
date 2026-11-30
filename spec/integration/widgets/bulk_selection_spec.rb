@@ -25,6 +25,15 @@ RSpec.describe "Bulk selection bar", type: :request do
     is_expected.to have_no_css(".selection-bar", visible: :all)
   end
 
+  it "renders a disabled all-matching fieldset holding the flag and the list's filter", :aggregate_failures do
+    FactoryBot.create_list(:player, 25)
+    visit index_path(model_name: "player", query: "", sort: "name", sort_reverse: "true", f: {name: {"1" => {o: "like", v: "a"}}})
+
+    fieldset = find("#bulk_form .selection-bar fieldset.all-matching[disabled][hidden]", visible: :all)
+    fields = fieldset.all("input[type=hidden]", visible: :all).to_h { [it[:name], it[:value]] }
+    expect(fields).to eq("all_matching" => "true", "query" => "", "sort" => "name", "sort_reverse" => "true", "f[name][1][o]" => "like", "f[name][1][v]" => "a")
+  end
+
   describe "in the browser", js: true do
     after { page.current_window.resize_to(1024, 768) }
 
@@ -64,6 +73,42 @@ RSpec.describe "Bulk selection bar", type: :request do
       is_expected.to have_css("#bulk_menu:popover-open")
     end
 
+    def all_matching_fieldset = find("#bulk_form fieldset.all-matching", visible: :all)
+
+    def visible_menu_items = all("#bulk_menu .bulk-link").map(&:text)
+
+    def focused?(selector) = page.evaluate_script("document.activeElement === document.querySelector(arguments[0])", selector)
+
+    def bulk_requests
+      @bulk_requests ||= []
+    end
+
+    def capture_bulk_requests
+      @subscriber = ActiveSupport::Notifications.subscribe("process_action.action_controller") do |*, payload|
+        bulk_requests << payload[:params] if payload[:action] == "bulk_action"
+      end
+    end
+
+    after { ActiveSupport::Notifications.unsubscribe(@subscriber) if @subscriber }
+
+    # The bar, its count, its menu toggle and the given text, plus the scroll padding that
+    # keeps focus clear of the bar.
+    def bar_geometry(text_selector)
+      page.evaluate_script(<<~JS, text_selector)
+        (() => {
+          const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+          const bar = rect(".selection-bar");
+          const count = rect(".selection-count");
+          const toggle = rect("#bulk_menu_toggle");
+          const text = rect(arguments[0]);
+          return {barTop: bar.top, barBottom: bar.bottom, barRight: bar.right, countTop: count.top, countBottom: count.bottom,
+            toggleTop: toggle.top, toggleBottom: toggle.bottom, textBottom: text.bottom, navbar: rect(".navbar").bottom,
+            padding: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+            viewport: document.documentElement.clientWidth};
+        })()
+      JS
+    end
+
     context "with 300 players" do
       before { FactoryBot.create_list(:player, 300) }
 
@@ -82,7 +127,7 @@ RSpec.describe "Bulk selection bar", type: :request do
         visit_one_batch
         header.check
         expect(checked_rows.size).to eq 20
-        expect(bar).to have_css(".selection-count", text: "20 selected")
+        expect(bar).to have_css(".selection-count", text: "20 loaded rows selected")
 
         header.uncheck
         expect(checked_rows).to be_empty
@@ -96,7 +141,7 @@ RSpec.describe "Bulk selection bar", type: :request do
         expect(indeterminate?).to be true
 
         header.check
-        expect(bar).to have_css(".selection-count", text: "20 selected")
+        expect(bar).to have_css(".selection-count", text: "20 loaded rows selected")
         expect(header).to be_checked
         expect(indeterminate?).to be false
       end
@@ -131,10 +176,10 @@ RSpec.describe "Bulk selection bar", type: :request do
       it "ticks the rows of a new batch while the header is ticked" do
         visit_one_batch
         header.check
-        expect(bar).to have_css(".selection-count", text: "20 selected")
+        expect(bar).to have_css(".selection-count", text: "20 loaded rows selected")
 
         scroll_until("tbody#list_rows tr", minimum: 40)
-        expect(bar).to have_css(".selection-count", text: "40 selected")
+        expect(bar).to have_css(".selection-count", text: "40 loaded rows selected")
       end
 
       it "leaves a new batch unticked while the header is mixed" do
@@ -197,6 +242,156 @@ RSpec.describe "Bulk selection bar", type: :request do
         expect(bar).to have_css(".selection-count", text: "2 selected")
       end
 
+      describe "every matching record" do
+        def select_all_matching
+          header.check
+          bar.click_button("Select all 300 matching players")
+          expect(bar).to have_css(".selection-all-matching", text: "All 300 matching players are selected")
+        end
+
+        it "offers every match once the last loaded row is ticked", :aggregate_failures do
+          visit_one_batch
+          # Clicked in place: Capybara's check scrolls each box into view, which loads the next batch.
+          tick = ->(range) { page.execute_script("[...document.querySelectorAll(\"tbody#list_rows input[name='bulk_ids[]']\")].slice(#{range.begin}, #{range.end + 1}).forEach((box) => box.click())") }
+          tick.call(0..18)
+          expect(bar).to have_css(".selection-count", text: "19 selected")
+          expect(bar).to have_no_button(/Select all/)
+
+          tick.call(19..19)
+          expect(bar).to have_css(".selection-count", text: "20 loaded rows selected")
+          expect(bar).to have_button("Select all 300 matching players")
+        end
+
+        it "selects every match, restricts the menu and focuses its toggle", :aggregate_failures do
+          visit_one_batch
+          select_all_matching
+
+          expect(bar).to have_no_css(".selection-count", visible: :visible)
+          expect(bar).to have_no_button(/Select all/)
+          expect(all_matching_fieldset).not_to be_disabled
+          expect(focused?("#bulk_menu_toggle")).to be true
+          open_bulk_menu
+          expect(visible_menu_items).to contain_exactly("Export selected Players")
+        end
+
+        it "ticks the rows of the next batch" do
+          visit_one_batch
+          select_all_matching
+          scroll_until("tbody#list_rows tr", minimum: 40)
+
+          expect(row_boxes.map(&:checked?)).to all(be true)
+        end
+
+        it "returns to an explicit selection of the rows still ticked on an untick", :aggregate_failures do
+          visit_one_batch
+          select_all_matching
+          scroll_until("tbody#list_rows tr", minimum: 40)
+          row_boxes[3].uncheck
+          # Unticking scrolls the row into view, which can load another batch: the count is of rows loaded by then.
+          page.document.synchronize do
+            first_forty = row_boxes.first(40).map(&:checked?)
+            raise Capybara::ExpectationNotMet unless first_forty.count(false) == 1 && bar.find(".selection-count").text == "#{checked_rows.size} selected"
+          end
+          expect(bar).to have_no_css(".selection-all-matching", visible: :visible)
+          expect(all_matching_fieldset).to be_disabled
+          expect(indeterminate?).to be true
+        end
+
+        it "ends with Clear selection or an untick of the header", :aggregate_failures do
+          visit_one_batch
+          select_all_matching
+          bar.click_button("Clear selection")
+          is_expected.to have_no_css(".selection-bar", visible: :visible)
+          expect(all_matching_fieldset).to be_disabled
+          expect(checked_rows).to be_empty
+
+          select_all_matching
+          header.uncheck
+          is_expected.to have_no_css(".selection-bar", visible: :visible)
+          expect(all_matching_fieldset).to be_disabled
+          expect(checked_rows).to be_empty
+        end
+
+        it "posts the flag and the filter without the ticked ids", :aggregate_failures do
+          capture_bulk_requests
+          short_window
+          visit index_path(model_name: "player", query: "a")
+          is_expected.to have_css("tbody#list_rows tr", count: 20)
+          header.check
+          bar.find("button.selection-offer").click
+
+          open_bulk_menu
+          find("#bulk_menu .bulk-link", text: "Export selected Players").click
+          is_expected.to have_css("form.main[action*='/export']")
+
+          expect(bulk_requests.sole).to include("all_matching" => "true", "bulk_action" => "export", "query" => "a")
+          expect(bulk_requests.sole).not_to have_key("bulk_ids")
+        end
+
+        it "posts the ticked ids and no flag after returning to an explicit selection", :aggregate_failures do
+          capture_bulk_requests
+          visit_one_batch
+          select_all_matching
+          row_boxes[0].uncheck
+          expect(bar).to have_css(".selection-count", text: "19 selected")
+
+          open_bulk_menu
+          find("#bulk_menu .bulk-link", text: "Export selected Players").click
+          is_expected.to have_css("form.main[action*='/export']")
+
+          expect(bulk_requests.sole["bulk_ids"].size).to eq 19
+          expect(bulk_requests.sole).not_to have_key("all_matching")
+        end
+
+        it "keeps the all-matching state with enabled rows after Back from the action's page", :aggregate_failures do
+          visit_one_batch
+          select_all_matching
+          open_bulk_menu
+          find("#bulk_menu .bulk-link", text: "Export selected Players").click
+          is_expected.to have_css("form.main[action*='/export']")
+          page.go_back
+
+          expect(bar).to have_css(".selection-all-matching", text: "All 300 matching players are selected")
+          expect(all_matching_fieldset).not_to be_disabled
+          expect(row_boxes.map(&:checked?)).to all(be true)
+          expect(row_boxes.map(&:disabled?)).to all(be false)
+        end
+
+        it "announces every match and the return to an explicit selection" do
+          visit_one_batch
+          select_all_matching
+          is_expected.to have_css(".selection-announcement", exact_text: "All 300 matching players are selected", visible: :all)
+
+          row_boxes[0].uncheck
+          is_expected.to have_css(".selection-announcement", exact_text: "19 selected", visible: :all)
+        end
+
+        it "keeps the menu toggle on the first line at phone width and the bar under the scroll padding", :aggregate_failures do
+          page.current_window.resize_to(375, 500)
+          visit index_path(model_name: "player")
+          is_expected.to have_css("tbody#list_rows tr", minimum: 20)
+          is_expected.to have_css(".list-batch:not([busy]) > .list-batch-status")
+          # Clicked in place: Capybara scrolls the header into view first, and on a phone the
+          # smooth scroll can carry the click past it.
+          page.execute_script("document.querySelector('#bulk_form input.toggle').click()")
+          expect(bar).to have_button("Select all 300 matching players")
+          offer = bar_geometry(".selection-offer")
+          expect(offer["toggleTop"]).to be < offer["countBottom"]
+          expect(offer["countTop"]).to be < offer["toggleBottom"]
+
+          bar.click_button("Select all 300 matching players")
+          expect(bar).to have_css(".selection-all-matching", text: "All 300 matching players are selected")
+          selected = bar_geometry(".selection-all-matching")
+
+          [offer, selected].each do |geometry|
+            expect(geometry["toggleTop"] - geometry["barTop"]).to be < 12
+            expect(geometry["barBottom"] - geometry["barTop"]).to be <= geometry["padding"] - geometry["navbar"]
+            expect(geometry["textBottom"]).to be <= geometry["barBottom"]
+            expect(geometry["barRight"]).to be <= geometry["viewport"]
+          end
+        end
+      end
+
       describe "announcements" do
         it "is rendered empty and hidden while nothing is ticked", :aggregate_failures do
           visit_one_batch
@@ -221,6 +416,67 @@ RSpec.describe "Bulk selection bar", type: :request do
           is_expected.to have_css(".selection-announcement", exact_text: "Selection cleared", visible: :all)
         end
       end
+    end
+
+    context "with a host bulk action that has not opted in" do
+      before do
+        RailsAdminNext::Config::Actions.all
+        RailsAdminNext::Config::Actions.collection :tag_players do
+          bulkable true
+          http_methods %i[post]
+          controller { proc { head :ok } }
+        end
+        Rails.application.reload_routes!
+        I18n.backend.store_translations(:en, admin: {actions: {tag_players: {bulk_link: "Tag selected %{model_label_plural}"}}})
+        FactoryBot.create_list(:player, 25)
+        visit_one_batch
+      end
+
+      def focused_item = page.evaluate_script("document.activeElement.textContent.trim()")
+
+      it "lists it for an explicit selection only, and arrow keys skip it while hidden", :aggregate_failures do
+        header.check
+        open_bulk_menu
+        expect(visible_menu_items).to include("Tag selected Players")
+        find("button#bulk_menu_toggle").click
+        is_expected.to have_no_css("#bulk_menu:popover-open")
+
+        bar.click_button("Select all 25 matching players")
+        open_bulk_menu
+        expect(visible_menu_items).to contain_exactly("Export selected Players")
+        expect(focused_item).to eq "Export selected Players"
+        3.times do
+          page.send_keys(:down)
+          expect(visible_menu_items).to include(focused_item)
+        end
+        page.send_keys(:escape)
+        is_expected.to have_no_css("#bulk_menu:popover-open")
+
+        row_boxes.first.uncheck
+        open_bulk_menu
+        expect(visible_menu_items).to include("Tag selected Players")
+      end
+    end
+
+    it "offers every match without a number on a limited_pagination list", :aggregate_failures do
+      RailsAdminNext.config(Player) { list { limited_pagination true } }
+      FactoryBot.create_list(:player, 25)
+      visit_one_batch
+
+      header.check
+      expect(bar).to have_button(exact_text: "Select all matching players")
+      bar.click_button("Select all matching players")
+      expect(bar).to have_css(".selection-all-matching", exact_text: "All matching players are selected")
+    end
+
+    it "shows the count and no offer on a list that fits in one batch", :aggregate_failures do
+      FactoryBot.create_list(:player, 12)
+      visit index_path(model_name: "player")
+      is_expected.to have_css("tbody#list_rows tr", count: 12)
+
+      header.check
+      expect(bar).to have_css(".selection-count", exact_text: "12 selected")
+      expect(bar).to have_no_button(/Select all/)
     end
 
     it "fits the count and the menu toggle on one line at phone width, under the scroll padding", :aggregate_failures do

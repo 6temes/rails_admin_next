@@ -481,26 +481,82 @@ body.rails_admin .selection-bar {
   .selection-menu {
     white-space: nowrap;
   }
+  .selection-offer,
   .selection-clear {
     padding: 0;
+  }
+  .selection-offer,
+  .selection-all-matching {
+    display: none;
   }
   .selection-menu {
     margin-inline-start: auto;
   }
 }
-/* On a phone Clear selection wraps onto a second line, so the bar is taller. */
+/* On a phone Clear selection wraps onto a second line, so the bar is taller.
+   The count wraps beside the menu toggle rather than pushing it off the first
+   line, and the offer takes a line of its own. With every match selected,
+   Clear selection joins the toggle and the all-matching text takes the
+   second line. */
 @media (max-width: 575.98px) {
   :root {
     --ra-selection-bar-height: 4.5rem;
   }
-  body.rails_admin .selection-bar .selection-clear {
-    order: 1;
+  body.rails_admin .selection-bar {
+    .selection-count {
+      flex: 1 1 0;
+      min-width: 0;
+      white-space: normal;
+    }
+    .selection-offer,
+    .selection-clear,
+    .selection-all-matching {
+      order: 1;
+    }
+    .selection-all-matching {
+      flex-basis: 100%;
+    }
+  }
+  body.rails_admin
+    #bulk_form:has(fieldset.all-matching:enabled)
+    .selection-clear {
+    order: 0;
+  }
+  /* While a batch is left to load the offer can show, a line taller than
+     the bar's usual height. */
+  html:has(body.rails_admin #bulk_form input[name="bulk_ids[]"]:checked):has(
+      body.rails_admin #bulk_form .list-batch > .list-batch-status
+    ) {
+    scroll-padding-top: calc(var(--ra-navbar-height) + 8rem);
   }
 }
 body.rails_admin
   #bulk_form:has(input[name="bulk_ids[]"]:checked)
   .selection-bar {
   display: flex;
+}
+/* Every loaded row is ticked while a batch has yet to load, so more records
+   match than the ticks cover: offer them all. */
+body.rails_admin
+  #bulk_form:has(fieldset.all-matching:disabled):has(
+    .list-batch > .list-batch-status
+  ):not(:has(input[name="bulk_ids[]"]:not(:checked)))
+  .selection-offer {
+  display: inline-block;
+}
+/* Every match is selected: the bar says so, and bulk actions that cannot act
+   on the whole set leave the menu. Hiding them is presentation only; the
+   server refuses an all-matching submit to an action that has not opted in. */
+body.rails_admin #bulk_form:has(fieldset.all-matching:enabled) {
+  .selection-count {
+    display: none;
+  }
+  .selection-all-matching {
+    display: inline;
+  }
+  #bulk_menu li:has(> .bulk-link:not([data-all-matching])) {
+    display: none;
+  }
 }
 html:has(body.rails_admin #bulk_form input[name="bulk_ids[]"]:checked) {
   scroll-padding-top: calc(
