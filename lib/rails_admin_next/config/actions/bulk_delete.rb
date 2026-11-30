@@ -23,6 +23,13 @@ module RailsAdminNext
             destroyable = ->(object) { @authorization_adapter.nil? || @authorization_adapter.authorized?(@action.authorization_key, @abstract_model, object) }
             labelled = ->(count) { pluralize(count, @model_config.label, plural: @model_config.label_plural) }
             nothing_left = -> { redirect_to back_or_index, notice: t("admin.flash.bulk_delete_nothing_left") }
+            # A background delete authorizes every record inside the request, so a set past the
+            # limit would time out there; it is refused before anything is confirmed or enqueued.
+            too_many_to_authorize = ->(keys) { @authorization_adapter && keys.size > @action.background_threshold && keys.size > @action.authorization_limit }
+            refuse_too_many = lambda do |keys|
+              flash[:error] = t("admin.flash.bulk_delete_too_many", name: labelled.call(keys.size), limit: @action.authorization_limit.to_fs(:delimited))
+              redirect_to back_or_index
+            end
             # An all-matching confirmation names its set by digest, so a set that changed before
             # the submit is confirmed again rather than deleted.
             confirm_all_matching = lambda do |keys, status: :ok|
@@ -35,6 +42,7 @@ module RailsAdminNext
               if all_matching?
                 keys = RailsAdminNext::BulkDeletion.keys(list_entries(@model_config, :destroy))
                 next nothing_left.call if keys.empty?
+                next refuse_too_many.call(keys) if too_many_to_authorize.call(keys)
 
                 confirm_all_matching.call(keys)
               else
@@ -57,6 +65,7 @@ module RailsAdminNext
                 flash.now[:notice] = t("admin.flash.bulk_delete_changed")
                 next confirm_all_matching.call(keys, status: :unprocessable_content)
               end
+              next refuse_too_many.call(keys) if too_many_to_authorize.call(keys)
 
               if keys.size > @action.background_threshold
                 deletion = RailsAdminNext::BulkDeletion.new(@abstract_model, keys)
@@ -108,6 +117,12 @@ module RailsAdminNext
         # delete in the request.
         register_instance_option :background_threshold do
           500
+        end
+
+        # The most records a background delete authorizes one by one in the request when the
+        # host has an authorization adapter; Float::INFINITY lifts the cap.
+        register_instance_option :authorization_limit do
+          10_000
         end
 
         register_instance_option :authorization_key do

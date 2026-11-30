@@ -79,6 +79,7 @@ en:
       bulk_delete_background: "%{name} are being deleted in the background."
       bulk_delete_changed: "The matching records changed since this confirmation was shown, so nothing was deleted. Check the new set and confirm again."
       bulk_delete_nothing_left: "Nothing was left to delete"
+      bulk_delete_too_many: "%{name} are more than the %{limit} whose permissions can be checked in one delete, so nothing was deleted. Narrow the filter and try again."
       model_not_found: "Model '%{model}' could not be found"
       object_not_found: "%{model} with id '%{id}' could not be found"
     table_headers:

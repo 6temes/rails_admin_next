@@ -1067,7 +1067,11 @@ What a background delete needs and does:
 
 - **Authorization at submit.** Pundit and ActionPolicy need the live controller, so the
   request asks `destroy?` of every confirmed record before enqueuing, counts the refusals as
-  failed and enqueues only the rest. When every record is refused nothing is enqueued.
+  failed and enqueues only the rest. When every record is refused nothing is enqueued. That
+  pass runs inside one request, so a set larger than `authorization_limit` (10,000 by default)
+  is refused before its confirmation, and nothing is deleted. Raise it, or lift it with
+  `authorization_limit Float::INFINITY`, if your policies are cheap and your request timeout
+  allows.
 - **Slices.** The keys go out in jobs of about 32 KB of arguments each, so a backend that
   stores arguments in a `TEXT` column (Solid Queue on MySQL) never overflows it. A very large
   set runs as several jobs, in parallel on a multi-threaded adapter.
@@ -1084,4 +1088,4 @@ What a background delete needs and does:
   destroys; keep such deletes in the request with `background_threshold Float::INFINITY`.
 
 New locale keys, under `admin.bulk_deletion`: `finished`, `gone`, `remaining`, `running`,
-`stopped`, `unavailable`; under `admin.flash`: `bulk_delete_background`.
+`stopped`, `unavailable`; under `admin.flash`: `bulk_delete_background`, `bulk_delete_too_many`.

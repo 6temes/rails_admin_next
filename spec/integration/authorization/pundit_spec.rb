@@ -553,6 +553,37 @@ RSpec.describe "RailsAdminNext Pundit Authorization", type: :request do
         expect(session[:rails_admin_next_bulk_deletions]).to be_nil
         expect(flash[:error]).to eq "1 Player failed to be deleted"
       end
+
+      context "with more records than the background delete may authorize" do
+        before do
+          RailsAdminNext.config do |c|
+            c.actions do
+              dashboard
+              index
+              bulk_delete do
+                background_threshold 1
+                authorization_limit 1
+              end
+            end
+          end
+        end
+
+        it "POST /admin/player/bulk_action refuses to confirm every match", :aggregate_failures do
+          post bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true")
+
+          expect(response).to redirect_to(index_path(model_name: "player"))
+          expect(flash[:error]).to eq "2 Players are more than the 1 whose permissions can be checked in one delete, so nothing was deleted. Narrow the filter and try again."
+        end
+
+        it "DELETE /admin/player/bulk_delete deletes and enqueues nothing", :aggregate_failures do
+          keys = RailsAdminNext::BulkDeletion.keys(Player.where(retired: false))
+          digest = RailsAdminNext::BulkDeletion.digest(RailsAdminNext::AbstractModel.new(Player), keys)
+
+          expect { delete bulk_delete_path(model_name: "player", all_matching: "true", confirmed_digest: digest) }.not_to change(Player, :count)
+          expect(enqueued_jobs).to be_empty
+          expect(flash[:error]).to start_with "2 Players are more than the 1"
+        end
+      end
     end
 
     it "DELETE /admin/player/bulk_delete asks each record the bulk action's own authorization_key", :aggregate_failures do

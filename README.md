@@ -154,6 +154,7 @@ default) runs as background jobs on your ActiveJob adapter, with a progress bann
 config.actions do
   bulk_delete do
     background_threshold 1_000 # Float::INFINITY keeps every delete in the request
+    authorization_limit 20_000 # with Pundit or ActionPolicy, larger sets are refused (default 10,000)
   end
 end
 ```
