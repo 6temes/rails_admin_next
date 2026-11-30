@@ -1084,8 +1084,9 @@ What a background delete needs and does:
   the counts so far and a link to the filtered list, where the remaining records can be
   deleted again.
 - **Auditing.** PaperTrail versions name the submitting user. A custom auditing adapter's
-  `delete_object` needs the controller and is not called for records a background job
-  destroys; keep such deletes in the request with `background_threshold Float::INFINITY`.
+  `delete_object` runs inside the job and receives the submitting user from it. The job
+  evaluates `audit_with` with no controller, so a custom adapter must not read request state
+  (`request`, `params`, `session`); its third argument is the user.
 
 New locale keys, under `admin.bulk_deletion`: `finished`, `gone`, `remaining`, `running`,
 `stopped`, `unavailable`; under `admin.flash`: `bulk_delete_background`, `bulk_delete_too_many`.

@@ -84,7 +84,8 @@ module RailsAdminNext
 
         def initialize(controller, user_class_name = nil, version_class_name = nil, &block)
           @controller = controller
-          @controller&.send(:set_paper_trail_whodunnit)
+          # A background job builds the adapter without a controller; it sets whodunnit itself.
+          @controller.send(:set_paper_trail_whodunnit) if @controller.respond_to?(:set_paper_trail_whodunnit, true)
 
           user_class { user_class_name.to_s.constantize } if user_class_name
           version_class { version_class_name.to_s.constantize } if version_class_name

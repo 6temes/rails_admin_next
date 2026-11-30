@@ -489,6 +489,29 @@ RSpec.describe "BulkDelete action", type: :request do
       expect(Player.count).to eq 0
     end
 
+    it "hands a custom auditing adapter the submitting user from the job, with no request", :aggregate_failures do
+      user = FactoryBot.create(:user)
+      audited = []
+      adapter = Struct.new(:context) do
+        define_method(:delete_object) { |object, _model, deleted_by| audited << [object.id, deleted_by, context.respond_to?(:request)] }
+      end
+      RailsAdminNext.config do |config|
+        config.current_user_method { user }
+        config.audit_with { @auditing_adapter = adapter.new(self) }
+        config.actions do
+          dashboard
+          index
+          bulk_delete { background_threshold 3 }
+        end
+      end
+
+      confirm_and_submit
+      expect(audited).to be_empty
+      perform_enqueued_jobs
+
+      expect(audited).to match_array(players.map { [it.id, user, false] })
+    end
+
     it "redirects to the list the reader came from" do
       threshold 3
       post(bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true", return_to: "/admin/player?query=x"))
