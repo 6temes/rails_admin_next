@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 RailsAdminNext::Engine.routes.draw do
+  # Before the :model_name scope, which would otherwise read the path as a model's show page.
+  resources :bulk_deletions, only: :show
   controller "main" do
     RailsAdminNext::Config::Actions.all(:root).each { |action| match "/#{action.route_fragment}", action: action.action_name, as: action.action_name, via: action.http_methods }
     scope ":model_name" do

@@ -62,6 +62,15 @@ en:
         all_loaded: "All %{count} loaded rows selected"
         cleared: "Selection cleared"
         rows_selected: "%{count} selected"
+    bulk_deletion:
+      finished: "Deleting %{name} finished: %{deleted} deleted, %{failed} failed."
+      gone:
+        one: "%{formatted_count} was already gone."
+        other: "%{formatted_count} were already gone."
+      remaining: "Delete the remaining records from the list"
+      running: "Deleting %{name}: %{done} of %{total}"
+      stopped: "Deleting %{name} stopped early: %{deleted} deleted, %{failed} failed of %{total}. The records not yet deleted still match the list."
+      unavailable: "The progress of a background delete is no longer available. Check the list to see what is left."
     flash:
       successful: "%{name} successfully %{action}"
       error: "%{name} failed to be %{action}"

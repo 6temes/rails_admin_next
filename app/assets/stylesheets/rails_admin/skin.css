@@ -462,6 +462,14 @@ body.rails_admin #sidescroll {
 body.rails_admin .pagination .page-item {
   white-space: nowrap;
 }
+body.rails_admin .bulk-deletion-banner label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+body.rails_admin .bulk-deletion-banner progress {
+  width: 100%;
+  accent-color: var(--ra-primary);
+}
 /* Pinned under the navbar while any row is ticked. It sits outside #sidescroll
    so a wide table scrolls sideways under it. */
 body.rails_admin .selection-bar {

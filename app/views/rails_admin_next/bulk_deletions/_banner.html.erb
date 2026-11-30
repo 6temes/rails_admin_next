@@ -1,0 +1,30 @@
+<%# locals: (id:, summary:) -%>
+<%= turbo_frame_tag bulk_deletion_frame_id(id), class: "bulk-deletion", target: "_top" do %>
+  <% name = summary.model_name && RailsAdminNext::AbstractModel.new(summary.model_name).config.label_plural %>
+  <% case summary.state %>
+  <% when :running %>
+    <div class="alert alert-info bulk-deletion-banner" role="status" data-controller="bulk-progress" data-bulk-progress-url-value="<%= bulk_deletion_path(id) %>" data-bulk-progress-interval-value="2000">
+      <label for="<%= bulk_deletion_frame_id(id) %>_bar"><%= t("admin.bulk_deletion.running", name:, done: number_with_delimiter(summary.done), total: number_with_delimiter(summary.total)) %></label>
+      <progress id="<%= bulk_deletion_frame_id(id) %>_bar" max="<%= summary.total %>" value="<%= summary.done %>"></progress>
+    </div>
+  <% else %>
+    <% alert_class = {finished: (summary.failed.zero? ? "alert-success" : "alert-warning"), stopped: "alert-danger", unavailable: "alert-warning"}.fetch(summary.state) %>
+    <div class="alert <%= alert_class %> alert-dismissible bulk-deletion-banner" role="status" data-controller="alert">
+      <% case summary.state %>
+      <% when :finished %>
+        <%= t("admin.bulk_deletion.finished", name:, deleted: number_with_delimiter(summary.deleted), failed: number_with_delimiter(summary.failed)) %>
+        <% unless summary.gone.zero? %>
+          <%= t("admin.bulk_deletion.gone", count: summary.gone, formatted_count: number_with_delimiter(summary.gone)) %>
+        <% end %>
+      <% when :stopped %>
+        <%= t("admin.bulk_deletion.stopped", name:, deleted: number_with_delimiter(summary.deleted), failed: number_with_delimiter(summary.failed), total: number_with_delimiter(summary.total)) %>
+        <% if summary.list_path %>
+          <%= link_to t("admin.bulk_deletion.remaining"), summary.list_path, class: "alert-link" %>
+        <% end %>
+      <% when :unavailable %>
+        <%= t("admin.bulk_deletion.unavailable") %>
+      <% end %>
+      <button type="button" class="btn-close" data-action="alert#dismiss" aria-label="<%= t("admin.misc.close", default: "Close") %>"></button>
+    </div>
+  <% end %>
+<% end %>
