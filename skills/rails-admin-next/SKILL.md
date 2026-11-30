@@ -69,7 +69,7 @@ RailsAdminNext.config do |config|
 end
 ```
 
-A custom action subclasses `RailsAdminNext::Config::Actions::Base`, registers with `RailsAdminNext::Config::Actions.register(self)`, and then appears by name inside `config.actions`. Its options (`member`, `collection`, `http_methods`, `controller`, `link_icon`, `visible?`, `authorization_key`, `template_name` and the rest) are declared in `<gem>/lib/rails_admin_next/config/actions/base.rb`. `<gem>/lib/rails_admin_next/config/actions/show_in_app.rb` is a short example. The action renders the host view app/views/rails_admin_next/main/<template_name>.html.erb.
+A custom action subclasses `RailsAdminNext::Config::Actions::Base`, registers with `RailsAdminNext::Config::Actions.register(self)`, and then appears by name inside `config.actions`. Its options (`member`, `collection`, `http_methods`, `controller`, `link_icon`, `visible?`, `authorization_key`, `template_name` and the rest) are declared in `<gem>/lib/rails_admin_next/config/actions/base.rb`. `<gem>/lib/rails_admin_next/config/actions/show_in_app.rb` is a short example. A bulk action (`bulkable?`) that sets `all_matching?` receives the whole filtered set when the reader picks "Select all N matching": no `bulk_ids`, and `list_entries` unpaginated, so it must check each record with `authorized?` itself. `bulk_delete` sends a set larger than its `background_threshold` (500) to `RailsAdminNext::BulkDeleteJob`, in `<gem>/app/jobs/rails_admin_next/bulk_delete_job.rb`. The action renders the host view app/views/rails_admin_next/main/<template_name>.html.erb.
 
 Icons take logical names, never Font Awesome classes: `link_icon :show_in_app` or `navigation_icon :list`. The list is in the "Icons" section of `<gem>/docs/UPGRADING.md`.
 

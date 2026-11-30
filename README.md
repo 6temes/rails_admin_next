@@ -145,6 +145,21 @@ end
 
 This is also where you wire up [Devise][devise], [Pundit][pundit], and [PaperTrail][papertrail].
 
+Ticking every loaded row of a list offers "Select all N matching", which hands "Export found" and
+bulk delete the whole filtered set. A bulk delete larger than `background_threshold` (500 by
+default) runs as background jobs on your ActiveJob adapter, with a progress banner kept in
+`Rails.cache`:
+
+```ruby
+config.actions do
+  bulk_delete do
+    background_threshold 1_000 # Float::INFINITY keeps every delete in the request
+  end
+end
+```
+
+A custom bulk action accepts every matching record with `register_instance_option(:all_matching?) { true }`.
+
 Every admin page ends with a small "Made in Tokyo with ❤️ and 🤖" footer. To hide it:
 
 ```ruby

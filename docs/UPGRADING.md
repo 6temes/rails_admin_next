@@ -731,6 +731,9 @@ page, is not destroyed, and counts in the "failed to be deleted" message. Before
 delete honoured only the scope, so a `destroy?` rule that reads the record, such as
 `!record.locked?`, stopped the single delete but not the bulk one.
 
+The confirmation of every matching record counts every record in the scope, including the
+ones `destroy?` will refuse; it says those are skipped, and the result reports them as failed.
+
 ## Export includes an association only if its model may be listed
 
 With Pundit or ActionPolicy configured, export leaves out an association unless the policy grants
@@ -977,3 +980,108 @@ What else changes:
 New locale keys, under `admin.misc`: `clear_selection`, `select_all_loaded`,
 `selected_count`, and `selection_announcements` with `all_loaded`, `cleared` and
 `rows_selected`.
+
+## Bulk actions can act on every matching record
+
+Once every loaded row is ticked and more rows match, the selection bar offers "Select all N
+matching". Choosing it hands the bulk action the whole filtered set, not the ticked rows. The
+menu then shows only the actions that accept it: "Export found" and bulk delete. Their links
+carry `data-all-matching`.
+
+A host bulk action opts in with `all_matching?`:
+
+```ruby
+class Archive < RailsAdminNext::Config::Actions::Base
+  RailsAdminNext::Config::Actions.register(self)
+
+  register_instance_option(:bulkable?) { true }
+  register_instance_option(:all_matching?) { true }
+
+  register_instance_option :controller do
+    proc do
+      archivable = ->(record) { @authorization_adapter.nil? || @authorization_adapter.authorized?(:archive, @abstract_model, record) }
+      list_entries(@model_config, :update).select(&archivable).each(&:archive!)
+      redirect_to back_or_index
+    end
+  end
+end
+```
+
+With `params[:all_matching]` present an opted-in action receives no `params[:bulk_ids]`, and
+`list_entries` returns the whole filtered set, unpaginated. The server rebuilds that relation
+from the authorization scope, the scope tab, the query and the filters, so the count in the
+bar is only for display. `list_entries` narrows by scope alone: both adapters' `query` ignore
+the action, so an action that must ask a per-record rule checks each record with
+`authorized?`, as above. An action that has not opted in answers a submit carrying the flag
+with a redirect and the "No actions were taken" notice. `all_matching?` is false by default.
+
+New locale keys, under `admin.misc`: `all_matching_selected`,
+`all_matching_selected_uncounted`, `loaded_selected_count`, `select_all_matching`,
+`select_all_matching_uncounted`.
+
+## Bulk delete confirms the exact set it deletes
+
+Confirming a delete of every matching record shows how many records will be deleted and what
+selects them: the search query, each filter with its operator and value, and the scope tab, or
+that it is every record of the model. The count includes records the reader may not delete;
+with an authorization adapter configured the page says those are skipped and reported as
+failed. An explicit selection lists its records up to 100 and states the count above that.
+
+The confirmation carries a SHA-256 digest of the matching records' primary keys. At submit the
+keys are taken again, and if the set differs in any way, a record gone or a record added,
+nothing is deleted: the confirmation renders again for the current set, with status 422 and a
+notice. A record that starts matching after the confirmation is never deleted unconfirmed.
+
+What else changes:
+
+- The confirmation form carries its selection in hidden body fields (`bulk_ids[]`, or
+  `all_matching` with the filter params and `confirmed_digest`) instead of the query string,
+  so a few hundred ids no longer overflow the URL. `scope` stays in the action URL.
+- Records are reloaded through the model's `unscoped`, so a `default_scope` can no longer hide
+  a confirmed record from the delete.
+- A selection with no records left, or a submit with neither ids nor the flag, redirects with
+  "Nothing was left to delete" instead of "0 … failed to be deleted".
+
+New locale keys, under `admin.flash`: `bulk_delete_changed`, `bulk_delete_nothing_left`;
+under `admin.form`: `bulk_delete_count`, `bulk_delete_everything`, `bulk_delete_matching`,
+`bulk_delete_query`, `bulk_delete_scope`, `bulk_delete_unauthorized_skipped`.
+
+## Large bulk deletes run in the background
+
+A confirmed set larger than the bulk delete action's `background_threshold` (500 by default)
+is destroyed by `RailsAdminNext::BulkDeleteJob` on the host's ActiveJob adapter, whatever it
+is, Rails' default `:async` included. The engine now requires `active_job/railtie`, so a host
+that left it out needs no setup. The reader returns to the list, where a banner shows the
+records done out of the total, refreshes every two seconds, and ends with the deleted and
+failed counts. To keep every delete in the request:
+
+```ruby
+config.actions do
+  bulk_delete do
+    background_threshold Float::INFINITY
+  end
+end
+```
+
+What a background delete needs and does:
+
+- **Authorization at submit.** Pundit and ActionPolicy need the live controller, so the
+  request asks `destroy?` of every confirmed record before enqueuing, counts the refusals as
+  failed and enqueues only the rest. When every record is refused nothing is enqueued.
+- **Slices.** The keys go out in jobs of about 32 KB of arguments each, so a backend that
+  stores arguments in a `TEXT` column (Solid Queue on MySQL) never overflows it. A very large
+  set runs as several jobs, in parallel on a multi-threaded adapter.
+- **Progress in `Rails.cache`.** A `NullStore` keeps nothing: the jobs still run, and the
+  reader sees a notice that the records are being deleted in the background instead of a
+  banner. The web and job processes must share the cache, or the banner reports the progress
+  as unavailable after five minutes. Entries expire after a day.
+- **A stopped delete says so.** A slice that raises, or that goes quiet for five minutes, as
+  an `:async` job does when the server restarts, turns the banner into a stopped report with
+  the counts so far and a link to the filtered list, where the remaining records can be
+  deleted again.
+- **Auditing.** PaperTrail versions name the submitting user. A custom auditing adapter's
+  `delete_object` needs the controller and is not called for records a background job
+  destroys; keep such deletes in the request with `background_threshold Float::INFINITY`.
+
+New locale keys, under `admin.bulk_deletion`: `finished`, `gone`, `remaining`, `running`,
+`stopped`, `unavailable`; under `admin.flash`: `bulk_delete_background`.
