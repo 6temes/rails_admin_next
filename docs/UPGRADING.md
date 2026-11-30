@@ -953,3 +953,27 @@ What else changes:
 - The `turbo-rails` floor is now `>= 2.0`, the version the suite runs against.
 
 New locale keys, under `admin.pagination`: `end`, `error`, `load_more`, `retry`.
+
+## A selection bar holds the bulk menu
+
+Once any row is ticked, a bar pins under the navbar with the number of ticked rows, a "Clear
+selection" button and the bulk actions menu. The menu no longer sits in the contextual tabs
+above the list, so it stays in reach on a long list. Nothing shows while no row is ticked, and
+a list configured with `checkboxes false` has no bar.
+
+What else changes:
+
+- Each bulk menu link names its action in `data-bulk-action` instead of `data-action`. The
+  menu now sits inside the element of the `bulk-selection` Stimulus controller, where
+  Stimulus would read `data-action` as an action descriptor. A host script that reads
+  `.bulk-link[data-action]` must read `data-bulk-action`.
+- `#bulk_menu` and `#bulk_menu_toggle` keep their ids, but are no longer inside `.nav-tabs`.
+- The select-all checkbox, the row checkboxes and the carrying over of ticks as batches load
+  are handled by the `bulk-selection` controller on `#bulk_form`. A host that overrides
+  `main/index.html.erb` or `main/_list_row.html.erb` keeps its copy and gets no bar until it
+  copies those views again.
+- Arrow keys in every dropdown menu skip items hidden with CSS.
+
+New locale keys, under `admin.misc`: `clear_selection`, `select_all_loaded`,
+`selected_count`, and `selection_announcements` with `all_loaded`, `cleared` and
+`rows_selected`.
