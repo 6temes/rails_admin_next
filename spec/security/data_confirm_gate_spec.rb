@@ -38,5 +38,11 @@ RSpec.describe "Destructive-action confirmation", type: :request do
       post bulk_action_path(bulk_action: "bulk_delete", model_name: "player", bulk_ids: players.collect(&:id))
       expect(response.body).to match(/data-turbo-confirm/)
     end
+
+    it "guards the all-matching bulk_delete confirmation submit" do
+      FactoryBot.create_list(:player, 2)
+      post bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true")
+      expect(Nokogiri::HTML(response.body).at_css("form[action*='bulk_delete'] button[type=submit][data-turbo-confirm]")).to be_present
+    end
   end
 end

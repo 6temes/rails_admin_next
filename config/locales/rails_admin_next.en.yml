@@ -67,6 +67,8 @@ en:
       error: "%{name} failed to be %{action}"
       delete_restricted: "%{name} failed to be deleted: %{reason}"
       noaction: "No actions were taken"
+      bulk_delete_changed: "The matching records changed since this confirmation was shown, so nothing was deleted. Check the new set and confirm again."
+      bulk_delete_nothing_left: "Nothing was left to delete"
       model_not_found: "Model '%{model}' could not be found"
       object_not_found: "%{model} with id '%{id}' could not be found"
     table_headers:
@@ -148,6 +150,12 @@ en:
       are_you_sure_you_want_to_delete_the_object: "Are you sure you want to delete this %{model_name}"
       confirmation: "Yes, I'm sure"
       bulk_delete: "The following objects will be deleted, which may delete or orphan some of their related dependencies:"
+      bulk_delete_count: "%{name} will be deleted, which may delete or orphan some of their related dependencies."
+      bulk_delete_everything: "This is every %{model_label} there is."
+      bulk_delete_matching: "They are every one of the %{model_label_plural} that match:"
+      bulk_delete_query: "Search: %{query}"
+      bulk_delete_scope: "Scope: %{tab}"
+      bulk_delete_unauthorized_skipped: "Records you may not delete are skipped and reported as failed."
       new_model: "%{name} (new)"
     export:
       confirmation: "Export to %{name}"

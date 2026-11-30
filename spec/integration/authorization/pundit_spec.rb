@@ -499,6 +499,21 @@ RSpec.describe "RailsAdminNext Pundit Authorization", type: :request do
         expect(flash[:success]).to eq "1 Player successfully deleted"
         expect(flash[:error]).to eq "1 Player failed to be deleted"
       end
+
+      it "DELETE /admin/player/bulk_delete of every match leaves records destroy? refuses and counts them as failed", :aggregate_failures do
+        post bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true")
+        expect(response.body).to include("2 Players will be deleted")
+        expect(response.body).to include("Records you may not delete are skipped")
+        digest = Nokogiri::HTML(response.body).at_css("input[name=confirmed_digest]")["value"]
+
+        delete bulk_delete_path(model_name: "player", all_matching: "true", confirmed_digest: digest)
+
+        expect(@player_model.get(active_player.id)).to be_nil
+        expect(@player_model.get(suspended_player.id)).not_to be_nil
+        expect(@player_model.get(retired_player.id)).not_to be_nil
+        expect(flash[:success]).to eq "1 Player successfully deleted"
+        expect(flash[:error]).to eq "1 Player failed to be deleted"
+      end
     end
 
     it "DELETE /admin/player/bulk_delete asks each record the bulk action's own authorization_key", :aggregate_failures do

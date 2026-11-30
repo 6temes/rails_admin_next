@@ -294,6 +294,19 @@ RSpec.describe "RailsAdminNext ActionPolicy Authorization", type: :request do
           expect(flash[:success]).to eq "1 Player successfully deleted"
           expect(flash[:error]).to eq "1 Player failed to be deleted"
         end
+
+        it "bulk destroy of every match leaves records destroy? refuses and counts them as failed", :aggregate_failures do
+          post bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true")
+          expect(response.body).to include("Records you may not delete are skipped")
+          digest = Nokogiri::HTML(response.body).at_css("input[name=confirmed_digest]")["value"]
+
+          delete bulk_delete_path(model_name: "player", all_matching: "true", confirmed_digest: digest)
+
+          expect(@player_model.get(@active.id)).to be_nil
+          expect(@player_model.get(@suspended.id)).not_to be_nil
+          expect(@player_model.get(@retired.id)).not_to be_nil
+          expect(flash[:error]).to eq "1 Player failed to be deleted"
+        end
       end
 
       it "does not let a tab that drops conditions destroy records outside the scope" do

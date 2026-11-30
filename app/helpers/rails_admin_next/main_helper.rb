@@ -2,6 +2,14 @@
 
 module RailsAdminNext
   module MainHelper
+    # The filter box's operator labels, keyed by the operator a filter param carries.
+    FILTER_OPERATOR_LABELS = {
+      "_blank" => "is_blank", "_not_null" => "is_present", "_null" => "is_blank", "_present" => "is_present",
+      "ends_with" => "ends_with", "is" => "is_exactly", "last_week" => "last_week", "like" => "contains",
+      "not_like" => "does_not_contain", "starts_with" => "starts_with", "this_week" => "this_week",
+      "today" => "today", "yesterday" => "yesterday"
+    }.freeze
+
     def rails_admin_form_for(*args, &)
       options = args.extract_options!.reverse_merge(builder: RailsAdminNext::FormBuilder)
       (options[:html] ||= {})[:novalidate] ||= !RailsAdminNext::Config.browser_validations
@@ -38,6 +46,29 @@ module RailsAdminNext
     # From request.params, not list_params: a bulk confirmation receives the filter in the posted body.
     def list_filter_hidden_fields
       safe_join(URI.decode_www_form(request.params.slice("query", "f", "sort", "sort_reverse").to_query).map { |name, value| hidden_field_tag name, value, id: nil })
+    end
+
+    # What selects an all-matching bulk delete: the search query, each filter as field, operator
+    # and value, and the scope tab, or the whole model when nothing narrows the list.
+    def bulk_delete_filter_summary
+      items = []
+      items << t("admin.form.bulk_delete_query", query: params[:query]) if params[:query].present?
+      (filters_from_params || {}).each do |name, filters|
+        label = filterable_fields.find { it.name.to_s == name }.label
+        filters.each_value do |filter|
+          next if filter["disabled"].present? || filter["o"] == "_discard"
+
+          operator = filter["o"].presence && t("admin.js.#{FILTER_OPERATOR_LABELS.fetch(filter["o"], filter["o"])}", default: filter["o"].humanize)
+          items << [label, operator, Array(filter["v"]).compact_blank.join(" – ")].compact_blank.join(" ")
+        end
+      end
+      if params[:scope].present? && params[:scope] != "_all"
+        scope = I18n.t("admin.scopes.#{@abstract_model.to_param}.#{params[:scope]}", default: I18n.t("admin.scopes.#{params[:scope]}", default: params[:scope].titleize))
+        items << t("admin.form.bulk_delete_scope", tab: scope)
+      end
+      return tag.p(t("admin.form.bulk_delete_everything", model_label: @model_config.label)) if items.empty?
+
+      tag.p(t("admin.form.bulk_delete_matching", model_label_plural: @model_config.label_plural)) + tag.ul(safe_join(items.map { tag.li(it) }))
     end
 
     # Built from the request path rather than url_for, which reads routing options such as

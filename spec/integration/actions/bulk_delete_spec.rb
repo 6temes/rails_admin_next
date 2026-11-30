@@ -31,21 +31,22 @@ RSpec.describe "BulkDelete action", type: :request do
       is_expected.to have_content(@players.last.name)
     end
 
-    it "returns error message for DELETE request if the records are already deleted" do
+    it "says nothing was left for a DELETE request whose records are already deleted" do
       expect(Player.count).to eq @players.length
       player_ids = [@players.first.id]
       @players.first.destroy # delete selected object before send request to delete it.
 
       delete(bulk_delete_path(bulk_action: "bulk_delete", model_name: "player", bulk_ids: player_ids))
       expect(response.response_code).to eq 302
-      expect(flash[:error]).to match(/0 players failed to be deleted/i)
+      expect(flash[:notice]).to eq "Nothing was left to delete"
+      expect(flash[:error]).to be_nil
     end
 
-    it "returns error message for DELETE request without bulk_ids" do
+    it "says nothing was left for a DELETE request without bulk_ids" do
       expect(Player.count).to eq @players.length
       delete(bulk_delete_path(bulk_action: "bulk_delete", model_name: "player", bulk_ids: ""))
       expect(response.response_code).to eq 302
-      expect(flash[:error]).to match(/0 players failed to be deleted/i)
+      expect(flash[:notice]).to eq "Nothing was left to delete"
     end
   end
 
@@ -64,9 +65,10 @@ RSpec.describe "BulkDelete action", type: :request do
       expect(flash[:success]).to eq("2 Squad successfully deleted")
     end
 
-    it "uses the configured plural label for zero records" do
-      delete(bulk_delete_path(bulk_action: "bulk_delete", model_name: "player", bulk_ids: ""))
-      expect(flash[:error]).to eq("0 Squad failed to be deleted")
+    it "uses the configured plural label for failed records" do
+      allow_any_instance_of(Player).to receive(:destroy_hook) { raise ActiveRecord::InvalidForeignKey, "referenced" }
+      delete(bulk_delete_path(bulk_action: "bulk_delete", model_name: "player", bulk_ids: players.map(&:id)))
+      expect(flash[:error]).to eq("2 Squad failed to be deleted")
     end
 
     it "keeps the singular label for one record" do
@@ -251,6 +253,227 @@ RSpec.describe "BulkDelete action", type: :request do
 
       expect(Player.where(id: destroyed_first.id)).not_to exist
       expect(audited).to eq [destroyed_first.id]
+    end
+  end
+
+  # The confirmation form's own fields, submitted the way the browser would.
+  def confirmation_fields(button: nil)
+    form = Nokogiri::HTML(response.body).at_css("form[action*='bulk_delete']")
+    pairs = form.css("input[type=hidden]:not([name=_method])").map { [it["name"], it["value"].to_s] }
+    pairs << [button, ""] if button
+    [form["action"], Rack::Utils.parse_nested_query(URI.encode_www_form(pairs))]
+  end
+
+  def submit_confirmation(button: nil)
+    action, fields = confirmation_fields(button:)
+    delete(action, params: fields)
+  end
+
+  def hidden_value(name)
+    Nokogiri::HTML(response.body).at_css("form[action*='bulk_delete'] input[type=hidden][name='#{name}']")&.[]("value")
+  end
+
+  def summary = Nokogiri::HTML(response.body).at_css(".bulk-delete-summary").text.squish
+
+  describe "acting on every matching record" do
+    let!(:smiths) { %w[Alice Bea Carol].map { FactoryBot.create :player, name: "#{it} Smithfield" } }
+    let!(:outsiders) { %w[Dora Erin].map { FactoryBot.create :player, name: "#{it} Outsider" } }
+    let(:flagged) { {all_matching: "true", query: "Smithfield"} }
+
+    def confirm_all_matching(**params)
+      post(bulk_action_path(bulk_action: "bulk_delete", model_name: "player", **flagged, **params))
+    end
+
+    it "confirms the count and the filter, and deletes the matching records", :aggregate_failures do
+      confirm_all_matching
+
+      expect(response.body).to include("3 Players will be deleted")
+      (smiths + outsiders).each { expect(response.body).not_to include(it.name) }
+      expect(Nokogiri::HTML(response.body).css("input[name='bulk_ids[]']")).to be_empty
+      expect(hidden_value("all_matching")).to eq "true"
+      expect(hidden_value("query")).to eq "Smithfield"
+      expect(hidden_value("confirmed_digest")).to match(/\A\h{64}\z/)
+
+      submit_confirmation
+      expect(flash[:success]).to eq "3 Players successfully deleted"
+      expect(Player.all).to match_array outsiders
+    end
+
+    it "deletes nothing and confirms again when a confirmed record stopped matching and another started", :aggregate_failures do
+      confirm_all_matching
+      digest = hidden_value("confirmed_digest")
+      smiths.first.update!(name: "Alice Elsewhere")
+      newcomer = FactoryBot.create :player, name: "Dan Smithfield"
+
+      expect { submit_confirmation }.not_to change(Player, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("3 Players will be deleted")
+      expect(response.body).to include("The matching records changed")
+      expect(hidden_value("confirmed_digest")).not_to eq digest
+
+      submit_confirmation
+      expect(flash[:success]).to eq "3 Players successfully deleted"
+      expect(Player.all).to match_array outsiders + [smiths.first]
+      expect(Player.where(id: newcomer.id)).not_to exist
+    end
+
+    it "deletes nothing and confirms the larger set when a matching record was added", :aggregate_failures do
+      confirm_all_matching
+      FactoryBot.create :player, name: "Dan Smithfield"
+
+      expect { submit_confirmation }.not_to change(Player, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("4 Players will be deleted")
+    end
+
+    it "deletes nothing when the digest is missing or tampered with", :aggregate_failures do
+      expect { delete(bulk_delete_path(model_name: "player", **flagged)) }.not_to change(Player, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+
+      expect { delete(bulk_delete_path(model_name: "player", **flagged, confirmed_digest: "0" * 64)) }.not_to change(Player, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "states the search query, each filter with its operator and value, and the scope tab" do
+      smiths.first.update!(retired: true)
+      RailsAdminNext.config(Player) { list { scopes [nil, :retired] } }
+      confirm_all_matching(scope: "retired", f: {name: {"1" => {o: "like", v: "Smith"}}})
+
+      expect(summary).to include("Search: Smithfield", "Name Contains Smith", "Scope: Retired")
+    end
+
+    it "says every record is selected when nothing narrows the list" do
+      confirm_all_matching(query: "")
+      expect(summary).to include("every Player")
+    end
+
+    it "renders a search query containing markup escaped", :aggregate_failures do
+      FactoryBot.create :player, name: "<b>Bold</b>"
+      confirm_all_matching(query: "<b>Bold</b>")
+
+      expect(response.body).to include("Search: &lt;b&gt;Bold&lt;/b&gt;")
+      expect(response.body).not_to include("Search: <b>Bold</b>")
+    end
+
+    it "carries data-turbo-confirm with the count sentence on its submit" do
+      confirm_all_matching
+      button = Nokogiri::HTML(response.body).at_css("form[action*='bulk_delete'] button[type=submit]:not([name])")
+      expect(button["data-turbo-confirm"]).to start_with "3 Players will be deleted"
+    end
+
+    it "deletes nothing when the confirmation is cancelled", :aggregate_failures do
+      confirm_all_matching
+      expect { submit_confirmation(button: "_continue") }.not_to change(Player, :count)
+      expect(flash[:notice]).to eq "No actions were taken"
+    end
+
+    it "redirects with the nothing-left notice when nothing matches", :aggregate_failures do
+      confirm_all_matching(query: "Nobody")
+      expect(response).to redirect_to(index_path(model_name: "player"))
+      expect(flash[:notice]).to eq "Nothing was left to delete"
+    end
+
+    it "redirects with the nothing-left notice when every match is gone at submit", :aggregate_failures do
+      confirm_all_matching
+      Player.where(id: smiths.map(&:id)).delete_all
+
+      submit_confirmation
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:notice]).to eq "Nothing was left to delete"
+      expect(flash[:error]).to be_nil
+    end
+
+    it "counts and deletes a record matched through two associated rows once", :aggregate_failures do
+      RailsAdminNext.config Player do
+        list do
+          field :name
+          field :comments do
+            queryable true
+            searchable :content
+          end
+        end
+      end
+      2.times { FactoryBot.create :comment, commentable: smiths.first, content: "zebra crossing" }
+
+      confirm_all_matching(query: "zebra")
+      expect(response.body).to include("1 Player will be deleted")
+
+      submit_confirmation
+      expect(flash[:success]).to eq "1 Player successfully deleted"
+      expect(Player.count).to eq 4
+    end
+
+    it "audits each destroyed record" do
+      RailsAdminNext.config do |config|
+        config.audit_with :paper_trail
+      end
+      confirm_all_matching
+      expect_any_instance_of(RailsAdminNext::Extensions::PaperTrail::AuditingAdapter).to receive(:delete_object).exactly(3).times
+
+      submit_confirmation
+    end
+  end
+
+  context "acting on every matching record of a model whose default_scope hides some", active_record: true do
+    let!(:hidden) { Comment::Confirmed.unscoped.create!(content: "not confirmed") }
+    let!(:confirmed) { FactoryBot.create(:comment_confirmed) }
+
+    before { RailsAdminNext.config(Comment::Confirmed) { scope { Comment::Confirmed.unscoped } } }
+
+    it "destroys the hidden records too" do
+      post(bulk_action_path(bulk_action: "bulk_delete", model_name: "comment~confirmed", all_matching: "true"))
+      expect(response.body).to include("2 Confirmeds will be deleted")
+
+      submit_confirmation
+      expect(Comment.where(id: [hidden.id, confirmed.id])).not_to exist
+    end
+  end
+
+  context "acting on every matching record with composite primary keys", composite_primary_keys: true do
+    let!(:fanships) { FactoryBot.create_list(:fanship, 3) }
+
+    it "deletes exactly the matching rows", :aggregate_failures do
+      keep = fanships.first
+      RailsAdminNext.config(Fanship) { scope { Fanship.where.not(fan_id: keep.fan_id) } }
+      post(bulk_action_path(bulk_action: "bulk_delete", model_name: "fanship", all_matching: "true"))
+
+      submit_confirmation
+      expect(flash[:success]).to eq "2 Fanships successfully deleted"
+      expect(Fanship.all).to eq [keep]
+    end
+  end
+
+  describe "explicit selections" do
+    let!(:players) { FactoryBot.create_list(:player, 3) }
+
+    it "lists a small selection and carries its ids in hidden fields, not the URL", :aggregate_failures do
+      post(bulk_action_path(bulk_action: "bulk_delete", model_name: "player", bulk_ids: players[0..1].map(&:id)))
+
+      players[0..1].each { expect(response.body).to include(it.name) }
+      action, fields = confirmation_fields
+      expect(fields["bulk_ids"]).to match_array players[0..1].map { it.id.to_s }
+      expect(action).not_to include("bulk_ids")
+      expect(hidden_value("confirmed_digest")).to be_nil
+    end
+
+    it "states the count above the listing limit and deletes the selection", :aggregate_failures do
+      stub_const("RailsAdminNext::Config::Actions::BulkDelete::LIST_LIMIT", 2)
+      post(bulk_action_path(bulk_action: "bulk_delete", model_name: "player", bulk_ids: players.map(&:id)))
+
+      expect(response.body).to include("3 Players will be deleted")
+      players.each { expect(response.body).not_to include(it.name) }
+
+      submit_confirmation
+      expect(flash[:success]).to eq "3 Players successfully deleted"
+      expect(Player.count).to eq 0
+    end
+
+    it "destroys nothing for an unflagged DELETE without ids, with or without all", :aggregate_failures do
+      expect { delete(bulk_delete_path(model_name: "player")) }.not_to change(Player, :count)
+      expect(flash[:notice]).to eq "Nothing was left to delete"
+
+      expect { delete(bulk_delete_path(model_name: "player", all: "true")) }.not_to change(Player, :count)
+      expect(flash[:notice]).to eq "Nothing was left to delete"
     end
   end
 

@@ -2,6 +2,7 @@
 
 require "rails_admin_next/engine"
 require "rails_admin_next/abstract_model"
+require "rails_admin_next/bulk_deletion"
 require "rails_admin_next/config"
 require "rails_admin_next/config/const_load_suppressor"
 require "rails_admin_next/icons"

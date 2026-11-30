@@ -271,7 +271,7 @@ RSpec.describe "Bulk selection bar", type: :request do
           expect(all_matching_fieldset).not_to be_disabled
           expect(focused?("#bulk_menu_toggle")).to be true
           open_bulk_menu
-          expect(visible_menu_items).to contain_exactly("Export selected Players")
+          expect(visible_menu_items).to contain_exactly("Export selected Players", "Delete selected Players")
         end
 
         it "ticks the rows of the next batch" do
@@ -443,8 +443,8 @@ RSpec.describe "Bulk selection bar", type: :request do
 
         bar.click_button("Select all 25 matching players")
         open_bulk_menu
-        expect(visible_menu_items).to contain_exactly("Export selected Players")
-        expect(focused_item).to eq "Export selected Players"
+        expect(visible_menu_items).to contain_exactly("Export selected Players", "Delete selected Players")
+        expect(focused_item).to eq visible_menu_items.first
         3.times do
           page.send_keys(:down)
           expect(visible_menu_items).to include(focused_item)
