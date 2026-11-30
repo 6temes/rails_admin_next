@@ -488,8 +488,6 @@ body.rails_admin .selection-bar {
     margin-inline-start: auto;
   }
 }
-/* On a phone the count and the menu keep the first line; Clear selection
-   takes the next one. */
 @media (max-width: 575.98px) {
   body.rails_admin .selection-bar .selection-clear {
     order: 1;

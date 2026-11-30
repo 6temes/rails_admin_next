@@ -1,7 +1,7 @@
 // Document-level page interactions: global, delegated behaviors with no single
 // host element (the bulk-action menu links, sortable column headers, the
-// export field pickers), so they stay
-// plain delegated DOM listeners rather than per-element Stimulus controllers.
+// export field pickers), so they stay plain delegated DOM listeners rather
+// than per-element Stimulus controllers.
 // Field/widget behaviors (datetime, file upload, rich text, the inline-edit
 // modal) are Stimulus controllers instead.
 //
