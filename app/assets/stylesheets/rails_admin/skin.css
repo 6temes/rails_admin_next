@@ -488,7 +488,11 @@ body.rails_admin .selection-bar {
     margin-inline-start: auto;
   }
 }
+/* On a phone Clear selection wraps onto a second line, so the bar is taller. */
 @media (max-width: 575.98px) {
+  :root {
+    --ra-selection-bar-height: 4.5rem;
+  }
   body.rails_admin .selection-bar .selection-clear {
     order: 1;
   }

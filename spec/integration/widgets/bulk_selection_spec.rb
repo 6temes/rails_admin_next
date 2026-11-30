@@ -223,7 +223,7 @@ RSpec.describe "Bulk selection bar", type: :request do
       end
     end
 
-    it "fits the count and the menu toggle on one line at phone width", :aggregate_failures do
+    it "fits the count and the menu toggle on one line at phone width, under the scroll padding", :aggregate_failures do
       FactoryBot.create_list(:player, 3)
       page.current_window.resize_to(375, 700)
       visit index_path(model_name: "player")
@@ -235,9 +235,13 @@ RSpec.describe "Bulk selection bar", type: :request do
           const bar = document.querySelector(".selection-bar").getBoundingClientRect();
           const count = document.querySelector(".selection-count").getBoundingClientRect();
           const toggle = document.getElementById("bulk_menu_toggle").getBoundingClientRect();
-          return {barRight: bar.right, viewport: document.documentElement.clientWidth, countTop: count.top, countBottom: count.bottom, toggleTop: toggle.top, toggleBottom: toggle.bottom};
+          // Where the bar's bottom sits once it is pinned under the navbar.
+          const pinnedBottom = document.querySelector(".navbar").getBoundingClientRect().bottom + bar.height;
+          const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+          return {barRight: bar.right, pinnedBottom, padding, viewport: document.documentElement.clientWidth, countTop: count.top, countBottom: count.bottom, toggleTop: toggle.top, toggleBottom: toggle.bottom};
         })()
       JS
+      expect(geometry["padding"]).to be >= geometry["pinnedBottom"]
       expect(geometry["barRight"]).to be <= geometry["viewport"]
       expect(geometry["toggleTop"]).to be < geometry["countBottom"]
       expect(geometry["countTop"]).to be < geometry["toggleBottom"]
