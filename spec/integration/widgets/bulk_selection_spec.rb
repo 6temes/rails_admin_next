@@ -366,7 +366,7 @@ RSpec.describe "Bulk selection bar", type: :request do
           is_expected.to have_css(".selection-announcement", exact_text: "19 selected", visible: :all)
         end
 
-        it "keeps the menu toggle on the first line at phone width and the bar under the scroll padding", :aggregate_failures do
+        it "fits the short offer on one extra line at phone width, with the bar under the scroll padding", :aggregate_failures do
           page.current_window.resize_to(375, 500)
           visit index_path(model_name: "player")
           is_expected.to have_css("tbody#list_rows tr", minimum: 20)
@@ -374,12 +374,23 @@ RSpec.describe "Bulk selection bar", type: :request do
           # Clicked in place: Capybara scrolls the header into view first, and on a phone the
           # smooth scroll can carry the click past it.
           page.execute_script("document.querySelector('#bulk_form input.toggle').click()")
-          expect(bar).to have_button("Select all 300 matching players")
+          expect(bar).to have_css(".selection-offer[aria-label='Select all 300 matching players']", exact_text: "Select all 300 matches")
           offer = bar_geometry(".selection-offer")
-          expect(offer["toggleTop"]).to be < offer["countBottom"]
-          expect(offer["countTop"]).to be < offer["toggleBottom"]
+          line = page.evaluate_script(<<~JS)
+            (() => {
+              const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+              const bar = document.querySelector(".selection-bar");
+              const style = getComputedStyle(bar);
+              return {clearTop: rect(".selection-clear").top, offerLeft: rect(".selection-offer").left, offerWidth: rect(".selection-offer").width,
+                barLeft: rect(".selection-bar").left + parseFloat(style.paddingLeft),
+                barWidth: bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)};
+            })()
+          JS
+          expect(line["clearTop"]).to be < offer["toggleBottom"]
+          expect(line["offerLeft"]).to be_within(1).of(line["barLeft"])
+          expect(line["offerWidth"]).to be_within(1).of(line["barWidth"])
 
-          bar.click_button("Select all 300 matching players")
+          bar.find(".selection-offer").click
           expect(bar).to have_css(".selection-all-matching", text: "All 300 matching players are selected")
           selected = bar_geometry(".selection-all-matching")
 

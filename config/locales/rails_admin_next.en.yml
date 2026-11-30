@@ -57,6 +57,8 @@ en:
       select_all_loaded: "Select every loaded row"
       select_all_matching: "Select all %{count} matching %{models_name}"
       select_all_matching_uncounted: "Select all matching %{models_name}"
+      select_all_matches: "Select all %{count} matches"
+      select_all_matches_uncounted: "Select all matches"
       selected_count: "%{count} selected"
       selection_announcements:
         all_loaded: "All %{count} loaded rows selected"
