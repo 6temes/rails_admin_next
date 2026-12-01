@@ -63,6 +63,7 @@ RSpec.configure do |config|
   engine_route_names = RailsAdminNext::Engine.routes.routes.map { |route| route.name.to_s }.sort
 
   config.include Warden::Test::Helpers
+  config.include ActiveJob::TestHelper
 
   config.include Capybara::DSL, type: :request
   config.include Capybara::RSpecMatchers, type: :request
@@ -97,6 +98,7 @@ RSpec.configure do |config|
 
     DatabaseCleaner.start
     RailsAdminNext::Config.reset
+    Rails.cache.clear
     Rails.application.reload_routes! if RailsAdminNext::Engine.routes.routes.map { |route| route.name.to_s }.sort != engine_route_names
     # Headless Chrome inherits the host OS appearance, and the admin honors
     # prefers-color-scheme (light-dark() tokens) — pin js specs to the light

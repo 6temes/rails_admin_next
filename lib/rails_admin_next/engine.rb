@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "action_cable/engine"
+require "active_job/railtie"
 require "geared_pagination"
 require "rails"
 require "rails_admin_next"

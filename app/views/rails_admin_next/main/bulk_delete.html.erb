@@ -1,13 +1,33 @@
+<% heading = @count ? t("admin.form.bulk_delete_count", name: pluralize(number_with_delimiter(@count), @model_config.label, plural: @model_config.label_plural)) : t("admin.form.bulk_delete") %>
 <h4>
-  <%= I18n.t('admin.form.bulk_delete') %>
+  <%= heading %>
 </h4>
-<ul>
-  <%= render partial: "delete_notice", collection: @objects %>
-</ul>
-<%= form_tag bulk_delete_path(model_name: @abstract_model.to_param, bulk_ids: @objects.map(&:id), scope: params[:scope].presence), method: :delete do %>
+<% if @confirmed_digest %>
+  <div class="bulk-delete-summary">
+    <%= bulk_delete_filter_summary %>
+    <% if @authorization_adapter %>
+      <p><%= t("admin.form.bulk_delete_unauthorized_skipped") %></p>
+    <% end %>
+  </div>
+<% elsif !@count %>
+  <ul>
+    <%= render partial: "delete_notice", collection: @objects %>
+  </ul>
+<% end %>
+<%# The selection travels in the body: a few hundred ids would overflow the URL. %>
+<%= form_tag bulk_delete_path(model_name: @abstract_model.to_param, scope: params[:scope].presence), method: :delete do %>
+  <% if @confirmed_digest %>
+    <%= hidden_field_tag :all_matching, "true", id: nil %>
+    <%= list_filter_hidden_fields %>
+    <%= hidden_field_tag :confirmed_digest, @confirmed_digest, id: nil %>
+  <% else %>
+    <% @objects.each do |object| %>
+      <%= hidden_field_tag "bulk_ids[]", @abstract_model.format_id(object.id), id: nil %>
+    <% end %>
+  <% end %>
   <div class="form-actions">
     <input name="return_to" type="<%= :hidden %>" value="<%= (params[:return_to].presence || request.referer) %>" />
-    <button class="btn btn-danger" data-disable-with="<%= t("admin.form.confirmation") %>" data-turbo-confirm="<%= t("admin.form.bulk_delete") %>" type="submit">
+    <button class="btn btn-danger" data-disable-with="<%= t("admin.form.confirmation") %>" data-turbo-confirm="<%= heading %>" type="submit">
       <%= rails_admin_icon(:check) %>
       <%= t("admin.form.confirmation") %>
     </button>

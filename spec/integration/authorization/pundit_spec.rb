@@ -137,6 +137,12 @@ RSpec.describe "RailsAdminNext Pundit Authorization", type: :request do
       expect(csv).to eq [["Name"], ["Alice"], ["Charlie"]]
     end
 
+    it "POST /admin/player/export for every matching player exports only permitted players, whatever ids are submitted" do
+      page.driver.post(export_path(model_name: "player", schema: {only: ["name"]}, csv: true, all: true, all_matching: "true", sort: "name", bulk_ids: Player.where(name: %w[Alice Bob]).ids, csv_options: {generator: {col_sep: ","}}))
+
+      expect(CSV.parse(page.driver.response.body)).to eq [["Name"], ["Alice"], ["Charlie"]]
+    end
+
     context "with associations in the schema" do
       before do
         stub_const("TeamPolicy", Class.new(ApplicationPolicy) { def index? = true })
@@ -492,6 +498,91 @@ RSpec.describe "RailsAdminNext Pundit Authorization", type: :request do
         expect(@player_model.get(suspended_player.id)).not_to be_nil
         expect(flash[:success]).to eq "1 Player successfully deleted"
         expect(flash[:error]).to eq "1 Player failed to be deleted"
+      end
+
+      it "DELETE /admin/player/bulk_delete of every match leaves records destroy? refuses and counts them as failed", :aggregate_failures do
+        post bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true")
+        expect(response.body).to include("2 Players will be deleted")
+        expect(response.body).to include("Records you may not delete are skipped")
+        digest = Nokogiri::HTML(response.body).at_css("input[name=confirmed_digest]")["value"]
+
+        delete bulk_delete_path(model_name: "player", all_matching: "true", confirmed_digest: digest)
+
+        expect(@player_model.get(active_player.id)).to be_nil
+        expect(@player_model.get(suspended_player.id)).not_to be_nil
+        expect(@player_model.get(retired_player.id)).not_to be_nil
+        expect(flash[:success]).to eq "1 Player successfully deleted"
+        expect(flash[:error]).to eq "1 Player failed to be deleted"
+      end
+
+      it "DELETE /admin/player/bulk_delete in the background enqueues only the keys destroy? allows and reports the refusals as failed", :aggregate_failures do
+        FactoryBot.create_list :player, 6, retired: false
+        FactoryBot.create_list :player, 2, suspended: true
+        RailsAdminNext.config do |c|
+          c.actions do
+            dashboard
+            index
+            bulk_delete { background_threshold 5 }
+          end
+        end
+        post bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true")
+        digest = Nokogiri::HTML(response.body).at_css("input[name=confirmed_digest]")["value"]
+
+        allowed = Player.where(retired: false, suspended: false).count
+        refused = Player.where(retired: false, suspended: true).count
+        delete bulk_delete_path(model_name: "player", all_matching: "true", confirmed_digest: digest)
+
+        enqueued = enqueued_jobs.flat_map { it["arguments"][1] }
+        expect(enqueued).to match_array Player.where(retired: false, suspended: false).ids
+        perform_enqueued_jobs
+        expect(RailsAdminNext::BulkDeletion::Progress.summary(session[:rails_admin_next_bulk_deletions].sole)).to have_attributes(state: :finished, deleted: allowed, failed: refused, total: allowed + refused)
+      end
+
+      it "DELETE /admin/player/bulk_delete in the background enqueues nothing when destroy? refuses every record", :aggregate_failures do
+        RailsAdminNext.config do |c|
+          c.actions do
+            dashboard
+            index
+            bulk_delete { background_threshold 0 }
+          end
+        end
+
+        delete bulk_delete_path(model_name: "player", bulk_ids: [suspended_player.id])
+
+        expect(enqueued_jobs).to be_empty
+        expect(session[:rails_admin_next_bulk_deletions]).to be_nil
+        expect(flash[:error]).to eq "1 Player failed to be deleted"
+      end
+
+      context "with more records than the background delete may authorize" do
+        before do
+          RailsAdminNext.config do |c|
+            c.actions do
+              dashboard
+              index
+              bulk_delete do
+                background_threshold 1
+                authorization_limit 1
+              end
+            end
+          end
+        end
+
+        it "POST /admin/player/bulk_action refuses to confirm every match", :aggregate_failures do
+          post bulk_action_path(bulk_action: "bulk_delete", model_name: "player", all_matching: "true")
+
+          expect(response).to redirect_to(index_path(model_name: "player"))
+          expect(flash[:error]).to eq "2 Players are more than the 1 whose permissions can be checked in one delete, so nothing was deleted. Narrow the filter and try again."
+        end
+
+        it "DELETE /admin/player/bulk_delete deletes and enqueues nothing", :aggregate_failures do
+          keys = RailsAdminNext::BulkDeletion.keys(Player.where(retired: false))
+          digest = RailsAdminNext::BulkDeletion.digest(RailsAdminNext::AbstractModel.new(Player), keys)
+
+          expect { delete bulk_delete_path(model_name: "player", all_matching: "true", confirmed_digest: digest) }.not_to change(Player, :count)
+          expect(enqueued_jobs).to be_empty
+          expect(flash[:error]).to start_with "2 Players are more than the 1"
+        end
       end
     end
 

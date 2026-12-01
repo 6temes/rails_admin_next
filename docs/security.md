@@ -25,6 +25,11 @@ destructive-action controls itself; a few things are left for the host to opt in
   check rather than listing or allowing anything; `user` cannot be replaced through `context:`.
 - **Destructive actions.** `delete` and `bulk_delete` render a confirmation page and additionally
   carry `data-turbo-confirm` on the destructive submit (Turbo's confirmation, not `@rails/ujs`).
+  A bulk delete of every matching record binds its confirmation to a SHA-256 digest of the
+  matching primary keys: if the set differs at submit, nothing is deleted and the confirmation is
+  shown again, so a record that starts matching afterwards is never deleted unconfirmed. A
+  background delete asks `destroy?` of each record in the request, before any job runs, and its
+  progress endpoint answers only the ids in the caller's session.
 - **Mass assignment.** Submitted attributes are sliced to the model config's `visible_fields`
   before `permit!`, at the top level and at every nested depth, regardless of the submitted
   nested-attributes cardinality (hash or array). At nested depth the slice also drops the child's

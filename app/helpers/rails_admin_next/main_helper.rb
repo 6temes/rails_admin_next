@@ -2,6 +2,13 @@
 
 module RailsAdminNext
   module MainHelper
+    FILTER_OPERATOR_LABELS = {
+      "_blank" => "is_blank", "_not_null" => "is_present", "_null" => "is_blank", "_present" => "is_present",
+      "ends_with" => "ends_with", "false" => "false", "is" => "is_exactly", "last_week" => "last_week", "like" => "contains",
+      "not_like" => "does_not_contain", "starts_with" => "starts_with", "this_week" => "this_week",
+      "today" => "today", "true" => "true", "yesterday" => "yesterday"
+    }.freeze
+
     def rails_admin_form_for(*args, &)
       options = args.extract_options!.reverse_merge(builder: RailsAdminNext::FormBuilder)
       (options[:html] ||= {})[:novalidate] ||= !RailsAdminNext::Config.browser_validations
@@ -33,6 +40,39 @@ module RailsAdminNext
 
     def list_batch_url(page)
       index_path(list_params.except(:page).merge(page:))
+    end
+
+    # From request.params, not list_params: a bulk confirmation receives the filter in the posted body.
+    def list_filter_hidden_fields
+      safe_join(URI.decode_www_form(request.params.slice("query", "f", "sort", "sort_reverse").to_query).map { |name, value| hidden_field_tag name, value, id: nil })
+    end
+
+    def scope_label(scope)
+      I18n.t("admin.scopes.#{@abstract_model.to_param}.#{scope}", default: I18n.t("admin.scopes.#{scope}", default: scope.to_s.titleize))
+    end
+
+    # What selects an all-matching bulk delete: the search query, each filter as field, operator
+    # and value, and the scope tab, or the whole model when nothing narrows the list.
+    def bulk_delete_filter_summary
+      items = []
+      items << t("admin.form.bulk_delete_query", query: params[:query]) if params[:query].present?
+      (filters_from_params || {}).each do |name, filters|
+        label = filterable_fields.find { it.name.to_s == name }.label
+        filters.each_value do |filter|
+          next if filter["disabled"].present? || filter["o"] == "_discard"
+
+          operator, values = filter["o"], Array(filter["v"]).compact_blank
+          # Boolean and enum filters post their operator token as the value, as the statement builder reads it.
+          operator, values = values.first, [] if operator.blank? && values.one? && FILTER_OPERATOR_LABELS.key?(values.first)
+          operator_label = operator.presence && operator != "default" && t("admin.js.#{FILTER_OPERATOR_LABELS.fetch(operator, operator)}", default: operator.humanize)
+          items << [label, operator_label, values.join(" – ")].compact_blank.join(" ")
+        end
+      end
+      # The scope the list applied, which is the first tab when the request names none.
+      items << t("admin.form.bulk_delete_scope", tab: scope_label(list_scope)) if list_scope
+      return tag.p(t("admin.form.bulk_delete_everything", model_label: @model_config.label)) if items.empty?
+
+      tag.p(t("admin.form.bulk_delete_matching", model_label_plural: @model_config.label_plural)) + tag.ul(safe_join(items.map { tag.li(it) }))
     end
 
     # Built from the request path rather than url_for, which reads routing options such as

@@ -462,6 +462,14 @@ body.rails_admin #sidescroll {
 body.rails_admin .pagination .page-item {
   white-space: nowrap;
 }
+body.rails_admin .bulk-deletion-banner label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+body.rails_admin .bulk-deletion-banner progress {
+  width: 100%;
+  accent-color: var(--ra-primary);
+}
 /* Pinned under the navbar while any row is ticked. It sits outside #sidescroll
    so a wide table scrolls sideways under it. */
 body.rails_admin .selection-bar {
@@ -481,26 +489,97 @@ body.rails_admin .selection-bar {
   .selection-menu {
     white-space: nowrap;
   }
+  .selection-offer,
   .selection-clear {
     padding: 0;
+  }
+  .selection-offer,
+  .selection-all-matching,
+  .selection-offer-short {
+    display: none;
   }
   .selection-menu {
     margin-inline-start: auto;
   }
 }
-/* On a phone Clear selection wraps onto a second line, so the bar is taller. */
+/* On a phone Clear selection wraps onto a second line, so the bar is taller.
+   The count wraps beside the menu toggle rather than pushing it off the first
+   line. While the offer shows, or every match is selected, Clear selection
+   joins the toggle in place of the count and the short offer or the
+   all-matching text takes the second line, so neither state grows the bar. */
 @media (max-width: 575.98px) {
   :root {
     --ra-selection-bar-height: 4.5rem;
   }
-  body.rails_admin .selection-bar .selection-clear {
-    order: 1;
+  body.rails_admin .selection-bar {
+    .selection-count {
+      flex: 1 1 0;
+      min-width: 0;
+      white-space: normal;
+    }
+    .selection-offer,
+    .selection-clear,
+    .selection-all-matching {
+      order: 1;
+    }
+    .selection-offer,
+    .selection-all-matching {
+      flex-basis: 100%;
+      text-align: start;
+    }
+    .selection-offer-full {
+      display: none;
+    }
+    .selection-offer-short {
+      display: inline;
+    }
+  }
+  body.rails_admin
+    #bulk_form:has(fieldset.all-matching:enabled)
+    .selection-clear {
+    order: 0;
+  }
+  /* The offer already says every loaded row is ticked, and the line has no
+     room for that count beside Clear selection and the toggle. */
+  body.rails_admin
+    #bulk_form:has(fieldset.all-matching:disabled):has(
+      .list-batch > .list-batch-status
+    ):not(:has(input[name="bulk_ids[]"]:not(:checked))) {
+    .selection-count {
+      display: none;
+    }
+    .selection-clear {
+      order: 0;
+    }
   }
 }
 body.rails_admin
   #bulk_form:has(input[name="bulk_ids[]"]:checked)
   .selection-bar {
   display: flex;
+}
+/* Every loaded row is ticked while a batch has yet to load, so more records
+   match than the ticks cover: offer them all. */
+body.rails_admin
+  #bulk_form:has(fieldset.all-matching:disabled):has(
+    .list-batch > .list-batch-status
+  ):not(:has(input[name="bulk_ids[]"]:not(:checked)))
+  .selection-offer {
+  display: inline-block;
+}
+/* Every match is selected: the bar says so, and bulk actions that cannot act
+   on the whole set leave the menu. Hiding them is presentation only; the
+   server refuses an all-matching submit to an action that has not opted in. */
+body.rails_admin #bulk_form:has(fieldset.all-matching:enabled) {
+  .selection-count {
+    display: none;
+  }
+  .selection-all-matching {
+    display: inline;
+  }
+  #bulk_menu li:has(> .bulk-link:not([data-all-matching])) {
+    display: none;
+  }
 }
 html:has(body.rails_admin #bulk_form input[name="bulk_ids[]"]:checked) {
   scroll-padding-top: calc(

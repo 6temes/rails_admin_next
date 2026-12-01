@@ -1,8 +1,30 @@
+<%# locals: (total_count:) -%>
+<% if total_count %>
+  <% models_name = @model_config.pluralize(total_count).downcase %>
+  <% offer_label = t("admin.misc.select_all_matching", count: number_with_delimiter(total_count), models_name:) %>
+  <% short_offer_label = t("admin.misc.select_all_matches", count: number_with_delimiter(total_count)) %>
+  <% selected_label = t("admin.misc.all_matching_selected", count: number_with_delimiter(total_count), models_name:) %>
+<% else %>
+  <% models_name = @model_config.label_plural.downcase %>
+  <% offer_label = t("admin.misc.select_all_matching_uncounted", models_name:) %>
+  <% short_offer_label = t("admin.misc.select_all_matches_uncounted") %>
+  <% selected_label = t("admin.misc.all_matching_selected_uncounted", models_name:) %>
+<% end %>
 <div class="selection-bar">
   <span class="selection-count" data-bulk-selection-target="count"><%= t("admin.misc.selected_count", count: 0) %></span>
+  <span class="selection-all-matching" data-bulk-selection-target="allMatchingText"><%= selected_label %></span>
   <%# type="button" because the bar sits inside the bulk form. %>
+  <button type="button" class="btn btn-link selection-offer" aria-label="<%= offer_label %>" data-action="bulk-selection#selectAllMatching">
+    <span class="selection-offer-full"><%= offer_label %></span>
+    <span class="selection-offer-short"><%= short_offer_label %></span>
+  </button>
   <button type="button" class="btn btn-link selection-clear" data-action="bulk-selection#clear"><%= t("admin.misc.clear_selection") %></button>
   <ul class="nav selection-menu">
     <%= bulk_menu %>
   </ul>
+  <%# Disabled, it submits nothing, so an explicit selection posts exactly the ticked ids. %>
+  <fieldset class="all-matching" disabled hidden data-bulk-selection-target="allMatching">
+    <%= hidden_field_tag :all_matching, "true", id: nil %>
+    <%= list_filter_hidden_fields %>
+  </fieldset>
 </div>
