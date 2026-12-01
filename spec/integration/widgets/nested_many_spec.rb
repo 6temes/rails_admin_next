@@ -49,6 +49,20 @@ RSpec.describe "Nested many widget", type: :request, js: true do
     is_expected.to have_css(%([data-nested-form-target="subform"] input[name$="[created_at]"]:focus))
   end
 
+  it "focuses the filtering select's input when a new nested item starts with one" do
+    RailsAdminNext.config NestedFieldTest do
+      edit do
+        field :another_field_test
+        field :title
+      end
+    end
+    visit edit_path(model_name: "field_test", id: field_test.id)
+
+    within("#field_test_nested_field_tests_attributes_field") { find(".add_nested_fields").click }
+
+    is_expected.to have_css(%([data-nested-form-target="subform"] .ra-filtering-select-input:focus))
+  end
+
   it "edits a nested item" do
     nested_field_tests
     visit edit_path(model_name: "field_test", id: field_test.id)
