@@ -38,9 +38,6 @@
       </ul>
     </li>
   <% end %>
-  <% if checkboxes %>
-    <%= bulk_menu %>
-  <% end %>
 <% end %>
 
 <style nonce="<%= content_security_policy_nonce %>">
@@ -97,7 +94,14 @@
       <%= "#{number_with_delimiter(total_count)} #{@model_config.pluralize(total_count).downcase}" %>
     </div>
   <% end %>
-  <%= form_tag bulk_action_path(model_name: @abstract_model.to_param), method: :post, id: "bulk_form", class: ["form", "mb-3"] do %>
+  <%= form_tag bulk_action_path(model_name: @abstract_model.to_param), method: :post, id: "bulk_form", class: ["form", "mb-3"], data: ({
+        controller: "bulk-selection",
+        action: "turbo:before-stream-render@document->bulk-selection#carryTicks",
+        bulk_selection_selected_count_value: t("admin.misc.selected_count"),
+        bulk_selection_rows_selected_message_value: t("admin.misc.selection_announcements.rows_selected"),
+        bulk_selection_all_loaded_message_value: t("admin.misc.selection_announcements.all_loaded"),
+        bulk_selection_cleared_message_value: t("admin.misc.selection_announcements.cleared")
+      } if checkboxes) do %>
     <%= hidden_field_tag :bulk_action %>
     <%= hidden_field_tag :scope, params[:scope] if params[:scope].present? %>
     <% if description.present? %>
@@ -107,13 +111,18 @@
         </strong>
       </p>
     <% end %>
+    <% if checkboxes %>
+      <%= render "selection_bar" %>
+      <%# Outside the bar, which is display: none while nothing is ticked: a hidden region announces nothing. %>
+      <div class="visually-hidden selection-announcement" role="status" data-bulk-selection-target="announcement"></div>
+    <% end %>
     <div id="sidescroll" data-controller="sidescroll">
       <table class="table table-condensed table-striped table-hover">
         <thead>
           <tr>
             <% if checkboxes %>
               <th class="shrink sticky">
-                <input class="toggle" type="checkbox" />
+                <input class="toggle" type="checkbox" aria-label="<%= t("admin.misc.select_all_loaded") %>" data-bulk-selection-target="header" data-action="bulk-selection#toggleAll" />
               </th>
             <% end %>
             <% properties.each do |property| %>

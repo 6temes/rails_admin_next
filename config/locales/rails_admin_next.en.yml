@@ -50,6 +50,13 @@ en:
       time_ago: "%{time} ago"
       ago: "ago"
       more: "Plus %{count} more %{models_name}"
+      clear_selection: "Clear selection"
+      select_all_loaded: "Select every loaded row"
+      selected_count: "%{count} selected"
+      selection_announcements:
+        all_loaded: "All %{count} loaded rows selected"
+        cleared: "Selection cleared"
+        rows_selected: "%{count} selected"
     flash:
       successful: "%{name} successfully %{action}"
       error: "%{name} failed to be %{action}"

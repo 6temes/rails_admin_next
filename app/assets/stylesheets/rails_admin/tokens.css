@@ -228,6 +228,10 @@
   --ra-body-font-size: 0.85rem;
   --ra-body-font-weight: 400;
   --ra-body-line-height: 1.5;
+
+  --ra-navbar-height: 3.275rem;
+  /* The selection bar's height; a focused row scrolls clear of it. */
+  --ra-selection-bar-height: 3rem;
 }
 
 /*

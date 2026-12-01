@@ -1,0 +1,8 @@
+<div class="selection-bar">
+  <span class="selection-count" data-bulk-selection-target="count"><%= t("admin.misc.selected_count", count: 0) %></span>
+  <%# type="button" because the bar sits inside the bulk form. %>
+  <button type="button" class="btn btn-link selection-clear" data-action="bulk-selection#clear"><%= t("admin.misc.clear_selection") %></button>
+  <ul class="nav selection-menu">
+    <%= bulk_menu %>
+  </ul>
+</div>
