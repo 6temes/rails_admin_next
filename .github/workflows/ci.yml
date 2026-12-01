@@ -132,7 +132,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24"
+          node-version: "26"
       # No package.json ships (importmap self-hosts the runtime modules), so Prettier is pinned via
       # npx and only formats the JS/CSS source. See .prettierignore for what is intentionally excluded.
       - name: Check JS/CSS formatting
