@@ -17,11 +17,10 @@ module RailsAdminNext
           # Action Text renders saved content inside a trix-content div whichever editor is in
           # use, and Lexxy's content styles apply only under .lexxy-content.
           register_instance_option :pretty_value do
-            content = formatted_value.presence
-            if content && RailsAdminNext::ActionTextEditor.current == :lexxy
-              bindings[:view].tag.div(content, class: "lexxy-content")
+            if formatted_value.present? && RailsAdminNext::ActionTextEditor.current == :lexxy
+              bindings[:view].tag.div(formatted_value, class: "lexxy-content")
             else
-              content || " - "
+              export_value
             end
           end
 

@@ -3,8 +3,7 @@
 require "spec_helper"
 
 # Runs against whichever editor the dummy app renders: Trix on the default legs, Lexxy on the leg
-# that loads the lexxy gem. On Trix the dummy app's own entrypoint also imports the editor, as
-# hosts did before the engine delivered it.
+# that loads the lexxy gem.
 if defined?(ActionText)
   RSpec.describe "ActionText field", type: :request, js: true do
     subject { page }

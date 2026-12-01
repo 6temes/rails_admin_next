@@ -14,8 +14,6 @@ if defined?(ActionText)
 
       def html(value) = Nokogiri::HTML.fragment(value.to_s)
 
-      # Lexxy styles saved content only under .lexxy-content, while Action Text's content layout
-      # still emits the trix-content wrapper.
       it "is wrapped in Lexxy's content class under Lexxy" do
         allow(RailsAdminNext::ActionTextEditor).to receive(:current).and_return(:lexxy)
         expect(html(field.pretty_value).at_css(".lexxy-content strong")&.text).to eq "text"

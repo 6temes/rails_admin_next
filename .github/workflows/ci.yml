@@ -29,8 +29,7 @@ jobs:
         # The adapter axis is kept because the filter/search SQL is generated per-adapter
         # (AbstractModel::StatementBuilder), so each adapter exercises a distinct code path.
         adapter: [sqlite3, postgresql, mysql2]
-        # The rich-text editor the dummy app renders. One extra sqlite3 leg loads the lexxy gem,
-        # which replaces Trix app-wide; rich text is stored the same way on every adapter.
+        # The rich-text editor the dummy app renders; the lexxy leg needs only one adapter.
         editor: [trix]
         include:
           - adapter: sqlite3

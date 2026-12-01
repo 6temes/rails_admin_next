@@ -26,9 +26,7 @@ pin "@hotwired/turbo-rails", to: "turbo.min.js", preload: true
 pin "@rails/actioncable", to: "actioncable.esm.js"
 pin "@rails/activestorage", to: "activestorage.esm.js"
 
-# Rich-text editors. The admin head imports and preloads only the editor the host's rich_text_area
-# renders, picked per request by RailsAdminNext::ActionTextEditor, so each editor's pins preload
-# under that editor's entry point instead of on every page. The Trix pins stay on every host so a
+# Rich-text editors preload only under their own entry point. The Trix pins stay on every host so a
 # host entrypoint that imports "trix" itself keeps resolving. lexxy ships no pin of its own, and a
 # pin to a file missing from the load path logs on every request, so it is pinned only with the gem.
 pin "@rails/actiontext", to: "actiontext.esm.js", preload: "trix"

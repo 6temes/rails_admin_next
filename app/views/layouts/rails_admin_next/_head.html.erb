@@ -18,9 +18,7 @@
 <% end %>
 <%# Date/time fields use native HTML5 inputs; the picker UI is the browser's. Icons are inline SVG (no icon font). %>
 <%= stylesheet_link_tag "rails_admin", media: :all, nonce: true, data: {'turbo-track': 'reload'} %>
-<%# Rich-text fields get the editor the host's rich_text_area renders (Trix or Lexxy), on every page
-    because a modal form arrives with no head of its own. Trix's stylesheet is light-only; Lexxy takes
-    the admin's colours from skin.css. %>
+<%# On every page, not just rich-text forms: a modal form arrives with no head of its own. %>
 <% editor = RailsAdminNext::ActionTextEditor.current %>
 <% editor_assets = editor && RailsAdminNext::ActionTextEditor.assets(editor) %>
 <% if editor_assets %>

@@ -659,8 +659,7 @@ body.rails_admin .admin-footer {
    them on body instead wins by inheritance and reaches the modal <dialog> too.
    The variables Lexxy derives with var() are restated here because they
    resolve on :root, so body would otherwise inherit their light values. A host
-   overrides one with an unlayered rule on body.rails_admin. Trix exposes no
-   variables and stays light. */
+   overrides one with an unlayered rule on body.rails_admin. */
 body.rails_admin {
   --lexxy-color-ink: var(--ra-body-color);
   --lexxy-color-ink-medium: var(--ra-gray-700);
