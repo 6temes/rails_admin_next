@@ -14,9 +14,8 @@ if defined?(ActionText)
       end
     end
 
-    it "works without error" do
-      allow(ConsoleLogger).to receive(:warn).with(/ActionText assets should be loaded statically/)
-      expect { visit new_path(model_name: "field_test") }.not_to raise_error
+    it "renders the Trix editor" do
+      visit new_path(model_name: "field_test")
       is_expected.to have_selector("trix-toolbar")
     end
   end
