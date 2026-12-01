@@ -82,6 +82,34 @@ RSpec.describe "Remote form widget", type: :request, js: true do
       is_expected.to have_css("#modal #team_manager:focus")
     end
 
+    it "focuses the filtering select's input when the form starts with one" do
+      RailsAdminNext.config(Player) { field :team }
+      RailsAdminNext.config Team do
+        edit do
+          field :division
+          field :name
+        end
+      end
+      visit new_path(model_name: "player")
+      click_link "Add a new Team"
+      is_expected.to have_content "New Team"
+      is_expected.to have_css("#modal .ra-filtering-select-input:focus")
+    end
+
+    it "focuses the multiselect's search when the form starts with one" do
+      RailsAdminNext.config(Division) { field :league }
+      RailsAdminNext.config League do
+        edit do
+          field :divisions
+          field :name
+        end
+      end
+      visit new_path(model_name: "division")
+      click_link "Add a new League"
+      is_expected.to have_content "New League"
+      is_expected.to have_css("#modal .ra-multiselect-search:focus")
+    end
+
     it "returns focus to the trigger on close" do
       open_modal
       find("#modal .cancel-action").click

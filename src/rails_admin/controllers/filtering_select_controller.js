@@ -33,7 +33,11 @@ export default class extends Controller {
     this.activeIndex = -1;
     this.items = [];
     this.requestId = 0;
+    // A form can focus its first field before this controller connects; hiding
+    // that <select> would otherwise drop focus to <body>.
+    const focused = document.activeElement === this.select;
     this.#build();
+    if (focused) this.input.focus();
   }
 
   disconnect() {

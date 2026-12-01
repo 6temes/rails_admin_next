@@ -33,9 +33,13 @@ export default class extends Controller {
     this.cache = {};
     this.searchTimer = null;
     this.requestId = 0;
+    // A form can focus its first field before this controller connects; hiding
+    // that <select> would otherwise drop focus to <body>.
+    const focused = document.activeElement === this.select;
     this.#build();
     this.#buildCache();
     this.#bind();
+    if (focused) this.search.focus();
   }
 
   disconnect() {
