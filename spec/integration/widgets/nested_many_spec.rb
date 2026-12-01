@@ -34,6 +34,21 @@ RSpec.describe "Nested many widget", type: :request, js: true do
     expect(field_test.nested_field_tests.first.title).to eq("brand new nested title")
   end
 
+  it "skips a first field hidden with CSS visibility when focusing a new nested item" do
+    RailsAdminNext.config NestedFieldTest do
+      edit do
+        field :title
+        field :created_at
+      end
+    end
+    visit edit_path(model_name: "field_test", id: field_test.id)
+    hide_with_css(%([data-nested-form-target="subform"] input[name$="[title]"]))
+
+    within("#field_test_nested_field_tests_attributes_field") { find(".add_nested_fields").click }
+
+    is_expected.to have_css(%([data-nested-form-target="subform"] input[name$="[created_at]"]:focus))
+  end
+
   it "edits a nested item" do
     nested_field_tests
     visit edit_path(model_name: "field_test", id: field_test.id)

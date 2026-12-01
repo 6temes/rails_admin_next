@@ -67,6 +67,21 @@ RSpec.describe "Remote form widget", type: :request, js: true do
       is_expected.to have_css("#league_name:focus")
     end
 
+    it "skips a first field hidden with CSS visibility" do
+      RailsAdminNext.config(Player) { field :team }
+      RailsAdminNext.config Team do
+        edit do
+          field :name
+          field :manager
+        end
+      end
+      visit new_path(model_name: "player")
+      hide_with_css("#modal #team_name")
+      click_link "Add a new Team"
+      is_expected.to have_content "New Team"
+      is_expected.to have_css("#modal #team_manager:focus")
+    end
+
     it "returns focus to the trigger on close" do
       open_modal
       find("#modal .cancel-action").click

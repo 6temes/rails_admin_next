@@ -106,8 +106,9 @@ export default class extends Controller {
     // querySelectorAll does not descend into a nested <template>'s inert
     // content, so deeply-nested blank fields are never matched here.
     const target =
-      Array.from(fields).find((field) => field.offsetParent !== null) ||
-      fields[0];
+      Array.from(fields).find((field) =>
+        field.checkVisibility({ visibilityProperty: true })
+      ) || fields[0];
     target?.focus();
   }
 

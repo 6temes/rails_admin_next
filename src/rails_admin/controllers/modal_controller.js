@@ -126,7 +126,9 @@ export default class extends Controller {
 
   #focusable() {
     return Array.from(this.bodyTarget.querySelectorAll(FOCUSABLE)).filter(
-      (el) => el.offsetParent !== null || el === document.activeElement
+      (el) =>
+        el.checkVisibility({ visibilityProperty: true }) ||
+        el === document.activeElement
     );
   }
 

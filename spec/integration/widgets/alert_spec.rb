@@ -21,4 +21,17 @@ RSpec.describe "Alert dismiss widget", type: :request, js: true do
     # Focus is returned to a real element, never dropped to <body>.
     expect(page.evaluate_script("document.activeElement === document.body")).to be false
   end
+
+  it "returns focus past a preceding element hidden with CSS visibility" do
+    page.execute_script(<<~JS)
+      const alert = document.querySelector(".alert.alert-dismissible")
+      const preceding = Array.from(document.querySelectorAll("a[href], button, input, select, textarea"))
+        .filter((el) => alert.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)
+      preceding.at(-1).style.visibility = "hidden"
+    JS
+    find(".alert.alert-dismissible .btn-close").click
+
+    is_expected.to have_no_selector(".alert.alert-dismissible")
+    expect(focus_visible?).to be true
+  end
 end
