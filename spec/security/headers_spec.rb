@@ -64,7 +64,7 @@ RSpec.describe "Security headers", type: :request do
         nonce = page.body[/<script type="importmap"[^>]*\bnonce="([^"]+)"/, 1]
 
         expect(page.body).to include(%(<meta name="csp-nonce" content="#{nonce}" />))
-        expect(page.body.scan(/<script\b[^>]*>/)).to all(include(%(nonce="#{nonce}")))
+        expect(page.body.scan(/<script\b[^>]*>/i)).to all(include(%(nonce="#{nonce}")))
       end
     end
 
