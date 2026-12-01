@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 module CssHelpers
-  # Hides every current and future match with `visibility: hidden`. A constructed
-  # stylesheet is used because the CSP blocks injected <style> elements, and
-  # elements rendered later (a modal body, a new nested subform) must match too.
+  # Hides every current and future match with `visibility: hidden`: a stylesheet
+  # also catches elements rendered later, such as a modal body or a new nested
+  # subform, which an inline style set now could not reach.
   def hide_with_css(selector)
     execute_script(<<~JS)
       const sheet = new CSSStyleSheet()
