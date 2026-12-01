@@ -9,7 +9,10 @@ if defined?(ActionText)
     it_behaves_like "a string-like field type", :action_text_field
 
     describe "saved content" do
-      let(:field) { RailsAdminNext.config(FieldTest).fields.detect { |f| f.name == :action_text_field }.with(object:, view: ApplicationController.new.view_context) }
+      let(:configured) { RailsAdminNext.config(FieldTest).fields.detect { |f| f.name == :action_text_field } }
+      let(:field) { configured.with(object:, view: ApplicationController.new.view_context) }
+      # The CSV export binds only the object.
+      let(:exported) { configured.with(object:) }
       let(:object) { FieldTest.new(action_text_field: "<p>Saved <strong>text</strong></p>") }
 
       def html(value) = Nokogiri::HTML.fragment(value.to_s)
@@ -27,10 +30,22 @@ if defined?(ActionText)
 
       it "exports the same content under either editor", :aggregate_failures do
         allow(RailsAdminNext::ActionTextEditor).to receive(:current).and_return(:lexxy)
-        lexxy_export = field.export_value.to_s
+        lexxy_export = exported.export_value.to_s
         allow(RailsAdminNext::ActionTextEditor).to receive(:current).and_return(:trix)
-        expect(lexxy_export).to eq field.export_value.to_s
+        expect(lexxy_export).to eq exported.export_value.to_s
         expect(lexxy_export).not_to include("lexxy-content")
+      end
+
+      it "keeps a host's export_value out of the page" do
+        RailsAdminNext.config(FieldTest) { field(:action_text_field) { export_value { "Export only" } } }
+        allow(RailsAdminNext::ActionTextEditor).to receive(:current).and_return(:trix)
+        expect(field.pretty_value.to_s).to eq object.action_text_field.to_s
+      end
+
+      it "exports a host's pretty_value" do
+        RailsAdminNext.config(FieldTest) { field(:action_text_field) { pretty_value { formatted_value.to_plain_text } } }
+        allow(RailsAdminNext::ActionTextEditor).to receive(:current).and_return(:lexxy)
+        expect(exported.export_value).to eq "Saved text"
       end
 
       context "when blank" do
