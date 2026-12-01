@@ -18,6 +18,9 @@ group :test do
   gem "factory_bot"
   gem "generator_spec"
   gem "image_processing"
+  # Only the Lexxy CI leg loads it. Lexxy replaces rich_text_area app-wide, so the whole suite
+  # runs on that leg, and the gem stays out of the gemspec: hosts bring their own editor.
+  gem "lexxy" if ENV["CI_ACTION_TEXT_EDITOR"] == "lexxy"
   gem "pundit"
   # Pinned within 0.10: Gemfile.lock is not committed here, so CI resolves fresh on every run
   # and no Dependabot PR stages a release first, and the discovery spec drives Hyperdrive's
