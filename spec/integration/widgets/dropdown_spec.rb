@@ -176,6 +176,25 @@ RSpec.describe "Dropdown widget", type: :request, js: true do
       expect(focused).not_to include(labels.first)
       expect(focused).to include(*labels.drop(1))
     end
+
+    it "roves past an item hidden with CSS visibility", :aggregate_failures do
+      visit index_path(model_name: "player")
+      find("input[name='bulk_ids[]'][value='#{selected.id}']").check
+      labels = page.evaluate_script("Array.from(document.querySelectorAll('#bulk_menu .dropdown-item'), (item) => item.textContent.trim())")
+      expect(labels.size).to be >= 2
+      page.execute_script("document.querySelector('#bulk_menu .dropdown-item').style.visibility = 'hidden'")
+
+      page.execute_script("document.getElementById('bulk_menu_toggle').focus()")
+      page.driver.browser.keyboard.type(:down)
+      is_expected.to have_css("#bulk_menu .dropdown-item:focus", exact_text: labels[1])
+
+      focused = (labels.size * 2).times.map do
+        page.driver.browser.keyboard.type(:down)
+        page.evaluate_script("document.activeElement.textContent.trim()")
+      end
+      expect(focused).not_to include(labels.first)
+      expect(focused).to include(*labels.drop(1))
+    end
   end
 
   describe "viewport-edge positioning" do

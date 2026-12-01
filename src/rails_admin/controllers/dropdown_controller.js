@@ -60,7 +60,7 @@ export default class extends Controller {
   // arrow keys must never land on one.
   get #items() {
     return Array.from(this.#menu.querySelectorAll(ITEM)).filter((item) =>
-      item.checkVisibility()
+      item.checkVisibility({ visibilityProperty: true })
     );
   }
 
