@@ -652,3 +652,77 @@ body.rails_admin .admin-footer {
     scrollbar-gutter: stable;
   }
 }
+
+/* === Rich text: Lexxy theme ============================================= */
+/* Lexxy styles itself entirely through --lexxy-* variables, declared light-only
+   and unlayered on :root, where no layered rule can override them. Declaring
+   them on body instead wins by inheritance and reaches the modal <dialog> too.
+   The variables Lexxy derives with var() are restated here because they
+   resolve on :root, so body would otherwise inherit their light values. A host
+   overrides one with an unlayered rule on body.rails_admin. Trix exposes no
+   variables and stays light. */
+body.rails_admin {
+  --lexxy-color-ink: var(--ra-body-color);
+  --lexxy-color-ink-medium: var(--ra-gray-700);
+  --lexxy-color-ink-light: var(--ra-gray-600);
+  --lexxy-color-ink-lighter: var(--ra-gray-300);
+  --lexxy-color-ink-lightest: var(--ra-surface-muted);
+  /* Text on ink and accent fills (floating table controls, dialog buttons). */
+  --lexxy-color-ink-inverted: var(--ra-body-bg);
+
+  --lexxy-color-accent-dark: var(--ra-primary);
+  --lexxy-color-accent-medium: color-mix(
+    in oklch,
+    var(--ra-primary) 60%,
+    var(--ra-body-bg)
+  );
+  --lexxy-color-accent-light: color-mix(
+    in oklch,
+    var(--ra-primary) 30%,
+    var(--ra-body-bg)
+  );
+  --lexxy-color-accent-lightest: color-mix(
+    in oklch,
+    var(--ra-primary) 18%,
+    var(--ra-body-bg)
+  );
+
+  --lexxy-color-red: var(--ra-danger);
+  --lexxy-color-green: var(--ra-success);
+  --lexxy-color-blue: var(--ra-primary);
+
+  --lexxy-color-code-token-att: light-dark(#d73a49, #f97583);
+  --lexxy-color-code-token-comment: light-dark(#6a737d, #8b949e);
+  --lexxy-color-code-token-function: light-dark(#6f42c1, #d2a8ff);
+  --lexxy-color-code-token-operator: light-dark(#d73a49, #f97583);
+  --lexxy-color-code-token-property: light-dark(#005cc5, #79c0ff);
+  --lexxy-color-code-token-punctuation: light-dark(#24292e, #c9d1d9);
+  --lexxy-color-code-token-selector: light-dark(#22863a, #7ee787);
+  --lexxy-color-code-token-variable: light-dark(#e36209, #ffa657);
+
+  --lexxy-color-canvas: var(--lexxy-color-ink-inverted);
+  --lexxy-color-text: var(--lexxy-color-ink);
+  --lexxy-color-text-subtle: var(--lexxy-color-ink-medium);
+  --lexxy-color-link: var(--ra-link-color);
+  --lexxy-color-selected: var(--lexxy-color-accent-lightest);
+  --lexxy-color-selected-hover: var(--lexxy-color-accent-light);
+  --lexxy-color-selected-dark: var(--lexxy-color-blue);
+  --lexxy-color-selected-50: color-mix(
+    in oklch,
+    var(--lexxy-color-selected-dark) 50%,
+    transparent
+  );
+  --lexxy-color-code-bg: var(--lexxy-color-ink-lightest);
+
+  --lexxy-color-table-header-bg: var(--lexxy-color-ink-lightest);
+  --lexxy-color-table-cell-border: var(--lexxy-color-ink-lighter);
+  --lexxy-color-table-cell-selected: var(--lexxy-color-selected);
+  --lexxy-color-table-cell-selected-border: var(--lexxy-color-selected-dark);
+  --lexxy-color-table-cell-selected-bg: var(--lexxy-color-accent-lightest);
+  --lexxy-color-table-cell-add: var(--lexxy-color-selected-50);
+  --lexxy-color-table-cell-toggle: var(--lexxy-color-accent-lightest);
+
+  --lexxy-font-base: var(--ra-font-sans-serif);
+  --lexxy-font-mono: var(--ra-font-monospace);
+  --lexxy-focus-ring-color: var(--lexxy-color-accent-dark);
+}
