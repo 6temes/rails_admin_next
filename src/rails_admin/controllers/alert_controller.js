@@ -16,7 +16,9 @@ export default class extends Controller {
 
   #focusReturnTarget() {
     const focusable = Array.from(document.querySelectorAll(FOCUSABLE)).filter(
-      (el) => !this.element.contains(el) && el.offsetParent !== null
+      (el) =>
+        !this.element.contains(el) &&
+        el.checkVisibility({ visibilityProperty: true })
     );
     const preceding = focusable.filter(
       (el) =>
