@@ -1086,7 +1086,10 @@ What a background delete needs and does:
 - **Auditing.** PaperTrail versions name the submitting user. A custom auditing adapter's
   `delete_object` runs inside the job and receives the submitting user from it. The job
   evaluates `audit_with` with no controller, so a custom adapter must not read request state
-  (`request`, `params`, `session`); its third argument is the user.
+  (`request`, `params`, `session`); its third argument is the user. The job finds a record
+  user again by its GlobalID, and passes `nil` once that user has been deleted. Any other
+  user object must be one ActiveJob can serialize, or a large delete raises
+  `ActiveJob::SerializationError` before anything is deleted.
 
 New locale keys, under `admin.bulk_deletion`: `finished`, `gone`, `remaining`, `running`,
 `stopped`, `unavailable`; under `admin.flash`: `bulk_delete_background`, `bulk_delete_too_many`.

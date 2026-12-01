@@ -68,9 +68,8 @@ module RailsAdminNext
           items << [label, operator_label, values.join(" – ")].compact_blank.join(" ")
         end
       end
-      if params[:scope].present? && params[:scope] != "_all"
-        items << t("admin.form.bulk_delete_scope", tab: scope_label(params[:scope]))
-      end
+      # The scope the list applied, which is the first tab when the request names none.
+      items << t("admin.form.bulk_delete_scope", tab: scope_label(list_scope)) if list_scope
       return tag.p(t("admin.form.bulk_delete_everything", model_label: @model_config.label)) if items.empty?
 
       tag.p(t("admin.form.bulk_delete_matching", model_label_plural: @model_config.label_plural)) + tag.ul(safe_join(items.map { tag.li(it) }))

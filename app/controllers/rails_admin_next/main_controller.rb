@@ -10,7 +10,7 @@ module RailsAdminNext
 
     before_action :check_for_cancel
 
-    helper_method :list_scopes
+    helper_method :list_scope, :list_scopes
 
     def bulk_action
       get_model

@@ -50,6 +50,19 @@ RSpec.describe "Background bulk delete banner", type: :request do
     is_expected.to have_no_css("[data-controller~='bulk-progress']")
   end
 
+  it "keeps the banner and polls again after a poll the server answers with an error page", js: true do
+    failures = 1
+    allow_any_instance_of(RailsAdminNext::BulkDeletionsController).to receive(:show).and_wrap_original do |original|
+      next original.call if (failures -= 1).negative?
+
+      original.receiver.render html: "<h1>Service unavailable</h1>".html_safe, status: :service_unavailable
+    end
+    start_background_delete
+    perform_enqueued_jobs
+
+    is_expected.to have_content("4 deleted, 0 failed", wait: 6)
+  end
+
   it "polls nothing while the tab is hidden and once as soon as it is shown", :aggregate_failures, js: true do
     start_background_delete
     count_polls

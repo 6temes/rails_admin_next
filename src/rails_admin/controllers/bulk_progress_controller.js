@@ -8,11 +8,21 @@ export default class extends Controller {
 
   connect() {
     this.frame = this.element.closest("turbo-frame");
-    // A failed request leaves this content in place, so the next poll is scheduled again.
+    // A failed request leaves this content in place, so the next poll is scheduled again. An
+    // error page would otherwise replace the banner and end the polling with it.
     this.retry = () => this.#schedule();
+    this.keepOnError = (event) => {
+      if (event.detail.fetchResponse.succeeded) return;
+      event.preventDefault();
+      this.#schedule();
+    };
     this.visibilityChanged = () =>
       document.hidden ? clearTimeout(this.timer) : this.#poll();
     this.frame.addEventListener("turbo:fetch-request-error", this.retry);
+    this.frame.addEventListener(
+      "turbo:before-fetch-response",
+      this.keepOnError
+    );
     document.addEventListener("visibilitychange", this.visibilityChanged);
     this.#schedule();
   }
@@ -20,6 +30,10 @@ export default class extends Controller {
   disconnect() {
     clearTimeout(this.timer);
     this.frame.removeEventListener("turbo:fetch-request-error", this.retry);
+    this.frame.removeEventListener(
+      "turbo:before-fetch-response",
+      this.keepOnError
+    );
     document.removeEventListener("visibilitychange", this.visibilityChanged);
   }
 

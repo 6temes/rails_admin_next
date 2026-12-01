@@ -350,6 +350,14 @@ RSpec.describe "BulkDelete action", type: :request do
       expect(summary).not_to include("_present", "Default")
     end
 
+    it "states the default scope tab when the request names none" do
+      smiths.first.update!(retired: true)
+      RailsAdminNext.config(Player) { list { scopes [:retired, nil] } }
+      confirm_all_matching
+
+      expect(summary).to include("Scope: Retired")
+    end
+
     it "says every record is selected when nothing narrows the list" do
       confirm_all_matching(query: "")
       expect(summary).to include("every Player")
@@ -510,6 +518,30 @@ RSpec.describe "BulkDelete action", type: :request do
       perform_enqueued_jobs
 
       expect(audited).to match_array(players.map { [it.id, user, false] })
+    end
+
+    it "still deletes the slices of a user deleted before they run, leaving the audit unattributed", :aggregate_failures do
+      user = FactoryBot.create(:user)
+      audited = []
+      adapter = Struct.new(:context) do
+        define_method(:delete_object) { |object, _model, deleted_by| audited << [object.id, deleted_by] }
+      end
+      RailsAdminNext.config do |config|
+        config.current_user_method { user }
+        config.audit_with { @auditing_adapter = adapter.new(self) }
+        config.actions do
+          dashboard
+          index
+          bulk_delete { background_threshold 3 }
+        end
+      end
+
+      confirm_and_submit
+      user.destroy!
+      perform_enqueued_jobs
+
+      expect(Player.where(id: players.map(&:id))).to be_empty
+      expect(audited).to match_array(players.map { [it.id, nil] })
     end
 
     it "redirects to the list the reader came from" do
