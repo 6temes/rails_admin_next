@@ -18,14 +18,24 @@
 <% end %>
 <%# Date/time fields use native HTML5 inputs; the picker UI is the browser's. Icons are inline SVG (no icon font). %>
 <%= stylesheet_link_tag "rails_admin", media: :all, nonce: true, data: {'turbo-track': 'reload'} %>
-<%# Rich-text (ActionText) fields render a Trix editor; load its stylesheet so the toolbar is styled.
-    trix.css ships with the action_text-trix gem and is on the Propshaft load path when ActionText is used.
-    NOTE: trix.css is light-only for now — dark styling for the Trix toolbar/editor is deferred. %>
-<% if defined?(ActionText::Engine) %>
-  <%= stylesheet_link_tag "trix", media: :all, nonce: true, data: {'turbo-track': 'reload'} %>
+<%# Rich-text fields get the editor the host's rich_text_area renders (Trix or Lexxy), on every page
+    because a modal form arrives with no head of its own. Trix's stylesheet is light-only; Lexxy takes
+    the admin's colours from skin.css. %>
+<% editor = RailsAdminNext::ActionTextEditor.current %>
+<% editor_assets = editor && RailsAdminNext::ActionTextEditor.assets(editor) %>
+<% if editor_assets %>
+  <%= stylesheet_link_tag editor_assets.stylesheet, media: :all, nonce: true, data: {'turbo-track': 'reload'} %>
 <% end %>
+<%# Both editors inject <style> elements at runtime and take their nonce from this meta, so without it
+    a nonce-based style-src blocks them (Trix's link dialog would never hide). Renders nothing when
+    no policy is configured. %>
+<%= csp_meta_tag %>
 <%# Zero-build delivery: browser-native ESM pinned by the engine-owned importmap, served by Propshaft.
     The importmap-rails helpers thread the request CSP nonce onto every inline <script> they emit. %>
 <%= javascript_inline_importmap_tag(RailsAdminNext::Engine.importmap.to_json(resolver: self)) %>
-<%= javascript_importmap_module_preload_tags(RailsAdminNext::Engine.importmap) %>
+<%= javascript_importmap_module_preload_tags(RailsAdminNext::Engine.importmap, entry_point: editor_assets&.entry_point || "application") %>
 <%= javascript_import_module_tag 'rails_admin' %>
+<%# The editor gets its own module script: one unresolvable import stops every module in its script. %>
+<% if editor_assets %>
+  <%= javascript_import_module_tag(*editor_assets.modules) %>
+<% end %>

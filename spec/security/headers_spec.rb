@@ -58,6 +58,15 @@ RSpec.describe "Security headers", type: :request do
         expect(style_tags).not_to be_empty
         expect(style_tags).to all(include(%(nonce="#{nonce}")))
       end
+
+      # Trix and Lexxy inject <style> elements at runtime and read their nonce from the meta tag.
+      it "exposes that same nonce to scripts through the csp-nonce meta", :aggregate_failures do
+        visit dashboard_path
+        nonce = page.body[/<script type="importmap"[^>]*\bnonce="([^"]+)"/, 1]
+
+        expect(page.body).to include(%(<meta name="csp-nonce" content="#{nonce}" />))
+        expect(page.body.scan(/<script\b[^>]*>/)).to all(include(%(nonce="#{nonce}")))
+      end
     end
 
     context "in report-only mode" do
