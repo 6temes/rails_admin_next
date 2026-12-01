@@ -36,20 +36,22 @@ module RailsAdminNext
               unless params[:bulk_ids].blank?
                 @objects = list_entries(@model_config, :destroy)
                 unless @objects.blank?
-                  # Rescue per record: dependent: :restrict_with_exception raises, and an
-                  # escaping raise would abandon every record behind it in the batch.
+                  # Rescue per record: a restrict_with_exception association, a foreign key or a
+                  # raising callback would otherwise abandon every record behind it in the batch.
                   # Audit inside the loop so any other raise still leaves a history row
                   # for each record already destroyed.
                   destroyed, not_destroyed = Array.wrap(@objects).partition do |object|
                     next false unless destroyable.call(object)
 
-                    object.destroy
+                    begin
+                      object.destroy
+                    rescue ActiveRecord::DeleteRestrictionError, ActiveRecord::InvalidForeignKey, ActiveRecord::RecordNotDestroyed
+                      next false
+                    end
                     next false unless object.destroyed?
 
                     @auditing_adapter&.delete_object(object, @abstract_model, _current_user)
                     true
-                  rescue ActiveRecord::DeleteRestrictionError
-                    false
                   end
                 end
               end
