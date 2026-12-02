@@ -47,6 +47,57 @@ RSpec.describe RailsAdminNext, type: :request do
       is_expected.to have_no_selector('head script[src*="/vite/"]', visible: false)
     end
 
+    describe "rich-text editor assets" do
+      def head = page.html[%r{<head>.*</head>}m]
+
+      def module_scripts = head.scan(%r{<script type="module"[^>]*>(.*?)</script>}m).flatten.map(&:strip)
+
+      def importmap = JSON.parse(head[%r{<script type="importmap"[^>]*>(.*?)</script>}m, 1])
+
+      it "loads the host editor's stylesheet, preloads and module script", :aggregate_failures do
+        if defined?(Lexxy::Engine)
+          is_expected.to have_selector('head link[rel="stylesheet"][href^="/assets/lexxy"]', visible: false)
+          is_expected.to have_selector('head link[rel="modulepreload"][href^="/assets/lexxy.min"]', visible: false)
+          expect(module_scripts).to include(%(import "lexxy"))
+        else
+          is_expected.to have_selector('head link[rel="stylesheet"][href^="/assets/trix"]', visible: false)
+          is_expected.to have_selector('head link[rel="modulepreload"][href^="/assets/trix"]', visible: false)
+          is_expected.to have_selector('head link[rel="modulepreload"][href^="/assets/actiontext.esm"]', visible: false)
+          expect(module_scripts).to include(%(import "trix"\nimport "@rails/actiontext"))
+        end
+        expect(module_scripts).to include(%(import "rails_admin"))
+      end
+
+      it "loads nothing for the other editor", :aggregate_failures do
+        if defined?(Lexxy::Engine)
+          expect(head).not_to match(%r{href="/assets/(trix|actiontext)})
+          expect(importmap["imports"]).to include("trix", "@rails/actiontext")
+        else
+          expect(head).not_to include("lexxy")
+        end
+      end
+
+      it "follows a host that keeps Trix with the lexxy gem installed", :aggregate_failures do
+        allow(RailsAdminNext::ActionTextEditor).to receive(:current).and_return(:trix)
+        visit dashboard_path
+        is_expected.to have_selector('head link[rel="stylesheet"][href^="/assets/trix"]', visible: false)
+        expect(head).not_to match(%r{href="/assets/lexxy})
+        expect(module_scripts).to include(%(import "trix"\nimport "@rails/actiontext"))
+      end
+
+      it "loads no editor without Action Text", :aggregate_failures do
+        allow(RailsAdminNext::ActionTextEditor).to receive(:current).and_return(nil)
+        visit dashboard_path
+        expect(head).not_to match(%r{href="/assets/(trix|lexxy|actiontext)})
+        expect(module_scripts).to eq [%(import "rails_admin")]
+      end
+
+      it "refuses an editor it has no assets for" do
+        allow(RailsAdminNext::ActionTextEditor).to receive(:current).and_return(:tinymce)
+        expect { visit dashboard_path }.to raise_error(ActionView::Template::Error, /tinymce/)
+      end
+    end
+
     # Browsers match the name exactly; navbar_collapse_spec resizes a desktop window, which
     # ignores this meta, so only this assertion catches a malformed one.
     it "declares a viewport meta mobile browsers recognise" do

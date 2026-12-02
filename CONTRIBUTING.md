@@ -78,8 +78,11 @@ bundle exec rspec spec/integration/actions/show_spec.rb # single file
 bundle exec rspec spec/integration/actions/show_spec.rb:42  # single example by line
 ```
 
-The test run reads two environment variables:
+The test run reads three environment variables:
 
+- `CI_ACTION_TEXT_EDITOR` — unset for Trix, or `lexxy`. With `lexxy` the root `Gemfile` adds the
+  lexxy gem, which replaces Trix as the dummy app's rich-text editor. Re-run `bundle install` after
+  changing it, since `Gemfile.lock` changes with it.
 - `CI_DB_ADAPTER` — `sqlite3` (default), `postgresql`, or `mysql2`. It is consumed by the
   `rails_admin:prepare_ci_env` rake task, which (re)writes `spec/dummy_app/config/database.yml`.
   Re-run the provision step above after changing it.
@@ -89,6 +92,10 @@ The test run reads two environment variables:
 # Run against PostgreSQL (re-provision the database first, then run the suite):
 cd spec/dummy_app && CI_DB_ADAPTER=postgresql bundle exec rake rails_admin:prepare_ci_env db:create db:schema:load && cd -
 CI_DB_ADAPTER=postgresql bundle exec rspec
+
+# Run with Lexxy as the rich-text editor (same database):
+CI_ACTION_TEXT_EDITOR=lexxy bundle install
+CI_ACTION_TEXT_EDITOR=lexxy bundle exec rspec
 ```
 
 There is no `spec/rails_helper.rb`: every spec does `require 'spec_helper'`, and

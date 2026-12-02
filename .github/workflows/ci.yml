@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   rspec:
-    name: RSpec (${{ matrix.adapter }})
+    name: RSpec (${{ matrix.adapter }}${{ matrix.editor == 'lexxy' && ', lexxy' || '' }})
     runs-on: ubuntu-latest
     # A green leg takes about 5 minutes; this only fires on a hang, which would otherwise
     # sit on GitHub's 6-hour default without ever reporting.
@@ -29,6 +29,11 @@ jobs:
         # The adapter axis is kept because the filter/search SQL is generated per-adapter
         # (AbstractModel::StatementBuilder), so each adapter exercises a distinct code path.
         adapter: [sqlite3, postgresql, mysql2]
+        # The rich-text editor the dummy app renders; the lexxy leg needs only one adapter.
+        editor: [trix]
+        include:
+          - adapter: sqlite3
+            editor: lexxy
     services:
       postgres:
         image: postgres:16
@@ -47,6 +52,7 @@ jobs:
         options: --health-cmd "mysqladmin ping" --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       BUNDLE_GEMFILE: ${{ github.workspace }}/Gemfile
+      CI_ACTION_TEXT_EDITOR: ${{ matrix.editor }}
       CI_DB_ADAPTER: ${{ matrix.adapter }}
       RAILS_ENV: test
     steps:

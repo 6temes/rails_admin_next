@@ -111,7 +111,7 @@ always match the installed version.
 - Search and filtering
 - Export data to CSV / JSON / XML
 - File uploads (ActiveStorage)
-- Rich text fields (ActionText / Trix)
+- Rich text fields (ActionText), in the host's editor: Trix or Lexxy
 - Authentication (via [Devise][devise] or any other scheme)
 - Authorization (via [Pundit][pundit], [ActionPolicy][action_policy] or a custom adapter)
 - User action history (via [PaperTrail][papertrail])
@@ -231,7 +231,7 @@ Compared to RailsAdmin, the following were intentionally removed:
 - **Webpack, Webpacker, Vite, and Sprockets** — importmap + Propshaft only.
 - **jQuery, jQuery-UI, Bootstrap's JS, and `@rails/ujs`** — replaced by Stimulus controllers.
 - **Standalone WYSIWYG/code editors** (`bootstrap-wysihtml5`, `froala`, CKEditor, CodeMirror,
-  SimpleMDE) — they loaded from a CDN; use ActionText/Trix rich text (self-hosted) or a plain
+  SimpleMDE) — they loaded from a CDN; use ActionText rich text (Trix or Lexxy, self-hosted) or a plain
   `:text` textarea instead.
 - **Drag-to-reorder for multiple uploads** (it relied on jQuery-UI sortable).
 - **flatpickr** — date/time fields use native HTML5 inputs (`type="date"`/`datetime-local`/`time`);
@@ -280,6 +280,8 @@ RailsAdminNext.config do |config|
   config.color_scheme = :light # :auto (default) follows the OS; :light/:dark pin it
 end
 ```
+
+A Lexxy rich-text editor follows the scheme and the `--ra-*` tokens. Trix stays light.
 
 **Note for operators:** after upgrading, the admin renders dark for anyone whose OS prefers
 dark. Pin `config.color_scheme = :light` to keep the old always-light rendering; if

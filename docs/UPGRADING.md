@@ -304,7 +304,8 @@ end
 
 Pin `:light` to keep the old always-light rendering. Two deliberate exceptions: the navbar is
 scheme-locked (`navbar_css_classes` express host intent — `navbar-dark bg-primary` stays a
-dark navbar under both schemes), and the Trix (ActionText) editor stays light-only for now.
+dark navbar under both schemes), and the Trix rich-text editor stays light. A Lexxy editor
+follows the scheme (see "Rich text follows the host's editor").
 
 ### Token mapping: `--bs-*` → `--ra-*`
 
@@ -780,6 +781,28 @@ matching records now contains the header row instead of an empty line.
 Every admin page now ends with a small, muted "Made in Tokyo with ❤️ and 🤖" line under the page
 content. It is not shown inside modals. To hide it, set `config.show_footer = false` in your
 initializer.
+
+## Rich text follows the host's editor
+
+The admin now loads the Action Text editor your app's `rich_text_area` renders, Trix or Lexxy,
+on every admin page, and links nothing for the other one. Rich-text fields work with no host
+setup. If your `config/importmap.rails_admin.rb` points the `rails_admin` entrypoint at a module
+that imports `trix` and `@rails/actiontext`, you can drop those imports or keep them: Trix still
+loads once.
+
+For Lexxy, add the `lexxy` gem. On Rails 8.1 the admin uses it while its
+`config.lexxy.override_action_text_defaults` is on (the default); on Rails 8.2 it follows
+`config.action_text.editor`. Lexxy takes its colours and fonts from the `--ra-*` tokens and
+follows `color_scheme`. To change one Lexxy variable in the admin, set it in an unlayered rule
+on `body.rails_admin`, not on `:root`:
+
+```css
+body.rails_admin {
+  --lexxy-color-canvas: #fffdf5;
+}
+```
+
+Trix stays light in both schemes.
 
 ## STI subclasses use their parent model's policy
 

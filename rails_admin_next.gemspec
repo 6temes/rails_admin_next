@@ -6,7 +6,7 @@ Gem::Specification.new do |spec|
   # If you add a dependency, please maintain alphabetical order
   spec.add_dependency "csv"
   spec.add_dependency "geared_pagination"
-  spec.add_dependency "importmap-rails", "~> 2.0"
+  spec.add_dependency "importmap-rails", "~> 2.0", ">= 2.0.2"
   spec.add_dependency "propshaft", ">= 1.2"
   spec.add_dependency "rails", "~> 8.1"
   spec.add_dependency "stimulus-rails", "~> 1.3"

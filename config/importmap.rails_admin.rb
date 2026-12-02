@@ -25,5 +25,10 @@ pin "@hotwired/turbo-rails", to: "turbo.min.js", preload: true
 # data-turbo-confirm attributes, and date/time fields use native HTML5 inputs (no JS library).
 pin "@rails/actioncable", to: "actioncable.esm.js"
 pin "@rails/activestorage", to: "activestorage.esm.js"
-pin "@rails/actiontext", to: "actiontext.esm.js"
-pin "trix", to: "trix.js"
+
+# Rich-text editors preload only under their own entry point. The Trix pins stay on every host so a
+# host entrypoint that imports "trix" itself keeps resolving. lexxy ships no pin of its own, and a
+# pin to a file missing from the load path logs on every request, so it is pinned only with the gem.
+pin "@rails/actiontext", to: "actiontext.esm.js", preload: "trix"
+pin "trix", to: "trix.js", preload: "trix"
+pin "lexxy", to: "lexxy.min.js", preload: "lexxy" if defined?(Lexxy::Engine)
