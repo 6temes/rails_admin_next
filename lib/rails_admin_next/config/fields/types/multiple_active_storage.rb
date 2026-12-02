@@ -62,7 +62,7 @@ module RailsAdminNext
 
           register_instance_option :html_attributes do
             {
-              required: required? && !value.present?
+              required: required? && attachments.empty?
             }.merge(
               direct? && {data: {direct_upload_url: bindings[:view].main_app.rails_direct_uploads_url}} || {}
             )
@@ -74,6 +74,10 @@ module RailsAdminNext
 
           register_instance_option :sortable do
             false
+          end
+
+          def attachments
+            super.select { it.value.blob.persisted? }
           end
         end
       end

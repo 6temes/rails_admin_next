@@ -10,11 +10,13 @@ RSpec.describe "MultipleActiveStorage field", type: :request, active_record: tru
         field :active_storage_assets
       end
     end
+  end
+  before(:each, :js) do
     # To suppress 'SQLite3::BusyException: database is locked' exception
     @original = page.driver.browser.url_blacklist # rubocop:disable Naming/InclusiveLanguage
     page.driver.browser.url_blacklist = [%r{/rails/active_storage/representations}] # rubocop:disable Naming/InclusiveLanguage
   end
-  after { page.driver.browser.url_blacklist = @original } # rubocop:disable Naming/InclusiveLanguage
+  after(:each, :js) { page.driver.browser.url_blacklist = @original } # rubocop:disable Naming/InclusiveLanguage
 
   it "supports uploading multiple files", js: true do
     visit new_path(model_name: "field_test")
@@ -64,6 +66,27 @@ RSpec.describe "MultipleActiveStorage field", type: :request, active_record: tru
       expect(page).to have_content "Field test successfully updated"
       field_test.reload
       expect(field_test.active_storage_assets.map { |image| image.filename.to_s }).to eq ["test.jpg"]
+    end
+  end
+
+  describe "a failed save with files attached" do
+    before do
+      RailsAdminNext.config FieldTest do
+        edit do
+          field :string_field
+          field(:active_storage_assets) { required true }
+        end
+      end
+    end
+
+    it "re-renders the form with the errors and asks for the files again" do
+      visit new_path(model_name: "field_test")
+      fill_in "String field", with: "Invalid"
+      attach_file "Active storage assets", [file_path("test.jpg")]
+      click_button "Save"
+      is_expected.to have_content "Field test failed to be created"
+      is_expected.to have_css "input[type=file][name='field_test[active_storage_assets][]'][required]"
+      expect(FieldTest.count).to eq 0
     end
   end
 end

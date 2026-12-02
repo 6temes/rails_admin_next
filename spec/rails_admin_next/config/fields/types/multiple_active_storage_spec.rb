@@ -110,6 +110,50 @@ if defined?(ActiveStorage)
       end
     end
 
+    describe "#attachments" do
+      context "when the record failed validation with new files attached" do
+        let(:record) do
+          FactoryBot.build(:field_test, string_field: "Invalid", active_storage_assets: [{io: StringIO.new("dummy"), filename: "test.jpg", content_type: "image/jpeg"}]).tap(&:save)
+        end
+
+        it "leaves out the unsaved attachments" do
+          expect(field.attachments).to be_empty
+          expect(field.export_value).to eq ""
+        end
+
+        it "asks for a file again when the field is required" do
+          RailsAdminNext.config(FieldTest) { field(:active_storage_assets) { required true } }
+          expect(field.html_attributes[:required]).to be true
+        end
+      end
+
+      context "when the record failed validation with an already-uploaded blob attached" do
+        let(:blob) { ActiveStorage::Blob.create_and_upload!(io: StringIO.new("dummy"), filename: "direct.jpg", content_type: "image/jpeg") }
+        let(:record) { FactoryBot.build(:field_test, string_field: "Invalid", active_storage_assets: [blob.signed_id]).tap(&:save) }
+
+        it "keeps it, so the form carries its signed id back on resubmit" do
+          expect(field.attachments.map(&:keep_value)).to eq [blob.signed_id]
+        end
+      end
+
+      context "when a saved record failed validation with a file appended" do
+        let(:record) do
+          FactoryBot.create(:field_test, active_storage_assets: [{io: StringIO.new("dummy"), filename: "saved.jpg", content_type: "image/jpeg"}]).tap do |field_test|
+            field_test.update(string_field: "Invalid", active_storage_assets: [*field_test.active_storage_assets.blobs, {io: StringIO.new("dummy"), filename: "new.jpg", content_type: "image/jpeg"}])
+          end
+        end
+
+        it "keeps only the saved attachments" do
+          expect(field.attachments.map { it.value.filename.to_s }).to eq ["saved.jpg"]
+        end
+
+        it "does not ask for a file when the field is required" do
+          RailsAdminNext.config(FieldTest) { field(:active_storage_assets) { required true } }
+          expect(field.html_attributes[:required]).to be false
+        end
+      end
+    end
+
     describe "#eager_load" do
       it "points to associations to be eager-loaded" do
         expect(field.eager_load).to eq({active_storage_assets_attachments: :blob})

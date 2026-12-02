@@ -61,7 +61,7 @@ module RailsAdminNext
 
           def value
             attachment = super
-            attachment if attachment&.attached?
+            attachment if attachment&.attached? && attachment.blob.persisted?
           end
         end
       end
