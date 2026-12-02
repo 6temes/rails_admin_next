@@ -104,6 +104,17 @@ if defined?(ActiveStorage)
           expect(field.value).to be_nil
         end
       end
+
+      context "when the attachment was never saved because the record failed validation" do
+        let(:record) do
+          FactoryBot.build(:field_test, string_field: "Invalid", active_storage_asset: {io: StringIO.new("dummy"), filename: "test.jpg", content_type: "image/jpeg"}).tap(&:save)
+        end
+
+        it "returns nil, so no blob URL is built for it" do
+          expect(field.value).to be_nil
+          expect(field.resource_url).to be_nil
+        end
+      end
     end
 
     describe "#eager_load" do

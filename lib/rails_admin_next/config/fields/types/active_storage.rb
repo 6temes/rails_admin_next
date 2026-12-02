@@ -59,9 +59,11 @@ module RailsAdminNext
             end
           end
 
+          # A record whose save failed still holds its new attachment in memory, but no blob URL
+          # can be built for it, so the form treats it as absent and the user re-picks the file.
           def value
             attachment = super
-            attachment if attachment&.attached?
+            attachment if attachment&.attached? && !attachment.attachment.new_record?
           end
         end
       end
