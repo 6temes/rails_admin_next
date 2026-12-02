@@ -149,6 +149,19 @@ if defined?(ActiveStorage)
         end
       end
 
+      context "when a failed edit also submitted another record's id" do
+        let(:other) { FactoryBot.create(:field_test, active_storage_asset: {io: StringIO.new("dummy"), filename: "other.jpg", content_type: "image/jpeg"}) }
+        let(:record) do
+          FactoryBot.create(:field_test, active_storage_asset: {io: StringIO.new("dummy"), filename: "stored.jpg", content_type: "image/jpeg"}).tap do
+            it.update(id: other.id, string_field: "Invalid", active_storage_asset: {io: StringIO.new("dummy"), filename: "new.jpg", content_type: "image/jpeg"})
+          end
+        end
+
+        it "returns the stored attachment of the record being edited" do
+          expect(field.value.filename.to_s).to eq "stored.jpg"
+        end
+      end
+
       context "when an edit that added a file to a record without one failed validation" do
         let(:record) do
           FactoryBot.create(:field_test).tap do

@@ -82,7 +82,7 @@ module RailsAdminNext
             record = bindings[:object]
             return unless record.persisted?
 
-            attachment = record.class.find(record.id).public_send(name)
+            attachment = record.class.find(record.id_in_database).public_send(name)
             attachment if attachment.attached?
           end
         end
