@@ -18,6 +18,16 @@ RSpec.describe RailsAdminNext::Config::Fields::Types::FileUpload do
     end
   end
 
+  describe "#discarded_upload?" do
+    it "is false" do
+      RailsAdminNext.config FieldTest do
+        field :string_field, :file_upload
+      end
+      field = RailsAdminNext.config("FieldTest").fields.detect { it.name == :string_field }.with(object: FieldTest.new)
+      expect(field.discarded_upload?).to be false
+    end
+  end
+
   describe "#html_attributes" do
     context "when the field is required and value is already set" do
       before do

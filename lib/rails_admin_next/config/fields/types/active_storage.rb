@@ -60,8 +60,32 @@ module RailsAdminNext
           end
 
           def value
-            attachment = super
-            attachment if attachment&.attached? && attachment.blob.persisted?
+            if discarded_upload?
+              stored_attachment
+            elsif pending_attachment&.attached?
+              pending_attachment
+            end
+          end
+
+          def discarded_upload?
+            pending_attachment&.attached? && !pending_attachment.blob.persisted?
+          end
+
+          private
+
+          def pending_attachment
+            bindings[:object].safe_send(name)
+          end
+
+          # The in-memory record now points at the upload that was never saved,
+          # so the file it still holds is read from a fresh copy, leaving the
+          # submitted values and errors on the form's record untouched.
+          def stored_attachment
+            record = bindings[:object]
+            return unless record.persisted?
+
+            attachment = record.class.find(record.id).public_send(name)
+            attachment if attachment.attached?
           end
         end
       end

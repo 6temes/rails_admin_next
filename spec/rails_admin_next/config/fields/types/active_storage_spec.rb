@@ -113,6 +113,7 @@ if defined?(ActiveStorage)
         it "returns nil, so no blob URL is built for it" do
           expect(field.value).to be_nil
           expect(field.resource_url).to be_nil
+          expect(field.discarded_upload?).to be true
         end
       end
 
@@ -122,6 +123,71 @@ if defined?(ActiveStorage)
 
         it "returns the attachment" do
           expect(field.resource_url).to include "direct.jpg"
+          expect(field.discarded_upload?).to be false
+        end
+      end
+
+      context "when an edit that replaced the stored file failed validation" do
+        let(:record) do
+          FactoryBot.create(:field_test, active_storage_asset: {io: StringIO.new("dummy"), filename: "stored.jpg", content_type: "image/jpeg"}).tap do
+            it.update(string_field: "Invalid", active_storage_asset: {io: StringIO.new("dummy"), filename: "new.jpg", content_type: "image/jpeg"})
+          end
+        end
+
+        it "returns the stored attachment, and reports the replacement as discarded" do
+          expect(field.value).to be_a(ActiveStorage::Attached::One)
+          expect(field.value.filename.to_s).to eq "stored.jpg"
+          expect(field.resource_url).to include "stored.jpg"
+          expect(field.discarded_upload?).to be true
+        end
+
+        it "leaves the submitted values, the errors and the pending replacement on the record" do
+          field.value
+          expect(record.string_field).to eq "Invalid"
+          expect(record.errors).to be_present
+          expect(record.active_storage_asset.filename.to_s).to eq "new.jpg"
+        end
+      end
+
+      context "when an edit that added a file to a record without one failed validation" do
+        let(:record) do
+          FactoryBot.create(:field_test).tap do
+            it.update(string_field: "Invalid", active_storage_asset: {io: StringIO.new("dummy"), filename: "new.jpg", content_type: "image/jpeg"})
+          end
+        end
+
+        it "returns nil and reports the upload as discarded" do
+          expect(field.value).to be_nil
+          expect(field.resource_url).to be_nil
+          expect(field.discarded_upload?).to be true
+        end
+      end
+
+      context "when an edit that replaced the stored file with an already-uploaded blob failed validation" do
+        let(:blob) { ActiveStorage::Blob.create_and_upload!(io: StringIO.new("dummy"), filename: "direct.jpg", content_type: "image/jpeg") }
+        let(:record) do
+          FactoryBot.create(:field_test, active_storage_asset: {io: StringIO.new("dummy"), filename: "stored.jpg", content_type: "image/jpeg"}).tap do
+            it.update(string_field: "Invalid", active_storage_asset: blob.signed_id)
+          end
+        end
+
+        it "returns the uploaded blob" do
+          expect(field.resource_url).to include "direct.jpg"
+          expect(field.discarded_upload?).to be false
+        end
+      end
+    end
+
+    describe "#discarded_upload?" do
+      it "is false for a record without a file" do
+        expect(field.discarded_upload?).to be false
+      end
+
+      context "when the record holds a stored file" do
+        let(:record) { FactoryBot.create :field_test, active_storage_asset: {io: StringIO.new("dummy"), filename: "stored.jpg", content_type: "image/jpeg"} }
+
+        it "is false" do
+          expect(field.discarded_upload?).to be false
         end
       end
     end
