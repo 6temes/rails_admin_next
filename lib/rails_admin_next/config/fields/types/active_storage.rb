@@ -46,29 +46,30 @@ module RailsAdminNext
           end
 
           def resource_url(thumb = false)
-            return nil unless value
+            attachment = value
+            return nil unless attachment
 
-            if thumb && value.representable?
+            if thumb && attachment.representable?
               thumb = thumb_method if thumb == true
-              representation = value.representation(thumb)
+              representation = attachment.representation(thumb)
               Rails.application.routes.url_helpers.rails_blob_representation_path(
                 representation.blob.signed_id, representation.variation.key, representation.blob.filename, only_path: true
               )
             else
-              Rails.application.routes.url_helpers.rails_blob_path(value, only_path: true)
+              Rails.application.routes.url_helpers.rails_blob_path(attachment, only_path: true)
             end
           end
 
           def value
-            if discarded_upload?
-              stored_attachment
-            elsif pending_attachment&.attached?
-              pending_attachment
-            end
+            attachment = pending_attachment
+            return unless attachment&.attached?
+
+            attachment.blob.persisted? ? attachment : stored_attachment
           end
 
           def discarded_upload?
-            pending_attachment&.attached? && !pending_attachment.blob.persisted?
+            attachment = pending_attachment
+            attachment&.attached? && !attachment.blob.persisted?
           end
 
           private
@@ -77,9 +78,6 @@ module RailsAdminNext
             bindings[:object].safe_send(name)
           end
 
-          # The in-memory record now points at the upload that was never saved,
-          # so the file it still holds is read from a fresh copy, leaving the
-          # submitted values and errors on the form's record untouched.
           def stored_attachment
             record = bindings[:object]
             return unless record.persisted?
