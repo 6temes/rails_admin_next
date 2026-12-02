@@ -60,6 +60,36 @@ RSpec.describe RailsAdminNext::Config::HasFields do
     expect(RailsAdminNext.config(Team).fields.detect { |f| f.name == :players }.properties).not_to be_nil
   end
 
+  it "keeps a field's place in a section when its type is overridden" do
+    RailsAdminNext.config do |config|
+      config.model Team do
+        include_fields :name, :manager, :division_id
+        edit do
+          field :name
+          field :manager, :enum do
+            enum { %w[A B] }
+          end
+          field :division_id
+        end
+      end
+    end
+
+    expect(RailsAdminNext.config(Team).edit.visible_fields.map(&:name)).to eq %i[name manager division_id]
+  end
+
+  it "keeps an included field when configure overrides its type" do
+    RailsAdminNext.config do |config|
+      config.model Team do
+        include_fields :name, :manager, :founded
+        configure :manager, :enum do
+          enum { %w[A B] }
+        end
+      end
+    end
+
+    expect(RailsAdminNext.config(Team).edit.visible_fields.map(&:name)).to eq %i[name manager founded]
+  end
+
   describe "#configure" do
     it "does not change the order of existing fields, if some field types of them are changed" do
       original_fields_order = RailsAdminNext.config(Team).fields.map(&:name)
