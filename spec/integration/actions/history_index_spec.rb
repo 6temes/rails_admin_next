@@ -158,6 +158,30 @@ RSpec.describe "HistoryIndex action", type: :request, active_record: true do
     end
   end
 
+  it "keeps the sort, and starts on page 1, when searching" do
+    visit history_index_path(model_name: "paper_trail_test", sort: "item", sort_reverse: "true", page: 2)
+    fill_in "query", with: "update"
+    click_button "Refresh"
+
+    expect(link_target(page.current_url)).to eq [history_index_path(model_name: "paper_trail_test"), {"query" => "update", "sort" => "item", "sort_reverse" => "true"}]
+  end
+
+  it "keeps the sort but not the record id when searching one record's history" do
+    visit history_show_path(model_name: "paper_trail_test", id: paper_trail_test.id, sort: "username")
+    fill_in "query", with: "update"
+    click_button "Refresh"
+
+    expect(link_target(page.current_url)).to eq [history_show_path(model_name: "paper_trail_test", id: paper_trail_test.id), {"query" => "update", "sort" => "username"}]
+  end
+
+  it "drops the page from the column sort links", :aggregate_failures do
+    visit history_index_path(model_name: "paper_trail_test", query: "update", page: 2)
+
+    _path, query = link_target(find("th.header.message")["data-href"])
+    expect(query).to include("query" => "update", "sort" => "message")
+    expect(query).not_to have_key("page")
+  end
+
   it "supports sorting", js: true do
     visit history_index_path(model_name: "paper_trail_test")
     find("th.header", text: "Item").click

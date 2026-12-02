@@ -44,7 +44,12 @@ module RailsAdminNext
 
     # From request.params, not list_params: a bulk confirmation receives the filter in the posted body.
     def list_filter_hidden_fields
-      safe_join(URI.decode_www_form(request.params.slice("query", "f", "sort", "sort_reverse").to_query).map { |name, value| hidden_field_tag name, value, id: nil })
+      hidden_fields_for request.params.slice("query", "f", "sort", "sort_reverse")
+    end
+
+    # A GET form drops its action's query string, so params it must keep ride along as hidden fields.
+    def hidden_fields_for(params)
+      safe_join(URI.decode_www_form(params.to_query).map { |name, value| hidden_field_tag name, value, id: nil })
     end
 
     def scope_label(scope)
