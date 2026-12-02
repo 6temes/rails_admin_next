@@ -127,6 +127,15 @@ if defined?(ActiveStorage)
         end
       end
 
+      context "when the record failed validation with an already-uploaded blob attached" do
+        let(:blob) { ActiveStorage::Blob.create_and_upload!(io: StringIO.new("dummy"), filename: "direct.jpg", content_type: "image/jpeg") }
+        let(:record) { FactoryBot.build(:field_test, string_field: "Invalid", active_storage_assets: [blob.signed_id]).tap(&:save) }
+
+        it "keeps it, so the form carries its signed id back on resubmit" do
+          expect(field.attachments.map(&:keep_value)).to eq [blob.signed_id]
+        end
+      end
+
       context "when a saved record failed validation with a file appended" do
         let(:record) do
           FactoryBot.create(:field_test, active_storage_assets: [{io: StringIO.new("dummy"), filename: "saved.jpg", content_type: "image/jpeg"}]).tap do |field_test|

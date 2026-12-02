@@ -76,9 +76,8 @@ module RailsAdminNext
             false
           end
 
-          # Attachments of a record whose save failed were never stored and have no blob URL.
           def attachments
-            super.reject { it.value.new_record? }
+            super.select { it.value.blob.persisted? }
           end
         end
       end

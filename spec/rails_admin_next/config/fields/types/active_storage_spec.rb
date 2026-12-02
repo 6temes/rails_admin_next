@@ -115,6 +115,15 @@ if defined?(ActiveStorage)
           expect(field.resource_url).to be_nil
         end
       end
+
+      context "when the record failed validation with an already-uploaded blob attached" do
+        let(:blob) { ActiveStorage::Blob.create_and_upload!(io: StringIO.new("dummy"), filename: "direct.jpg", content_type: "image/jpeg") }
+        let(:record) { FactoryBot.build(:field_test, string_field: "Invalid", active_storage_asset: blob.signed_id).tap(&:save) }
+
+        it "returns the attachment" do
+          expect(field.resource_url).to include "direct.jpg"
+        end
+      end
     end
 
     describe "#eager_load" do
