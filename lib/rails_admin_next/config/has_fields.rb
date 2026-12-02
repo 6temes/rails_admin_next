@@ -20,8 +20,10 @@ module RailsAdminNext
         # one found in default stack
         elsif type && type != (field.nil? ? nil : field.type)
           if field
-            properties = field.properties
-            field = _fields[_fields.index(field)] = RailsAdminNext::Config::Fields::Types.load(type).new(self, name, properties)
+            retyped = RailsAdminNext::Config::Fields::Types.load(type).new(self, name, field.properties)
+            retyped.defined = field.defined
+            retyped.order = field.order
+            field = _fields[_fields.index(field)] = retyped
           else
             properties = abstract_model.properties.detect { |p| name == p.name }
             field = (_fields << RailsAdminNext::Config::Fields::Types.load(type).new(self, name, properties)).last
