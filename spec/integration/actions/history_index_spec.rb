@@ -187,6 +187,13 @@ RSpec.describe "HistoryIndex action", type: :request, active_record: true do
     expect(find("th.header.created_at")["data-href"]).to eq "/admin/paper_trail_test/#{paper_trail_test.id}/history?sort=created_at"
   end
 
+  it "keeps an id in the query string from turning the history index into one record's history", :aggregate_failures do
+    visit history_index_path(model_name: "paper_trail_test", id: paper_trail_test.id)
+
+    expect(page.status_code).to eq 200
+    expect(find("th.header.message")["data-href"]).to eq "/admin/paper_trail_test/history?id=#{paper_trail_test.id}&sort=message"
+  end
+
   it "supports sorting", js: true do
     visit history_index_path(model_name: "paper_trail_test")
     find("th.header", text: "Item").click
