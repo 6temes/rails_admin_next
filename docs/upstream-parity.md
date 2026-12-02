@@ -1,6 +1,6 @@
 # Upstream parity
 
-Assessed through upstream `2dfd05f1` (2026-10-30). Fork point: `d8e0809e` (2025-09-14).
+Assessed through upstream `c1011799` (2026-11-30). Fork point: `d8e0809e` (2025-09-14).
 
 Divergence from the fork point: 792 files, +21,203 / −73,569 lines.
 
@@ -18,6 +18,34 @@ Commits are listed newest first, as `git log` reports them.
 
 | upstream | subject | verdict | ours |
 |---|---|---|---|
+| `c1011799` | Version 4.0.0.rc | n/a — release chore | — |
+| `1c219141` | Stop warning that ActionText should be loaded statically | n/a — no CDN Trix or dynamic-load warning here; the host's editor is used (#150) | — |
+| `fac4bc70` | Have Dependabot open security updates only | n/a — upstream's Dependabot config | — |
+| `93f5df8c` | Bump @rails/activestorage from 7.2.302 to 8.1.401 | n/a — npm dependency churn; no npm build here | — |
+| `e4614e7d` | Bump jquery from 3.7.1 to 3.8.0 | n/a — dependency churn; jQuery removed | — |
+| `55b022c6` | Bump bootstrap from 5.3.8 to 5.3.9 | n/a — npm dependency churn; CSS is a hand-owned flatten | — |
+| `76b931da` | Let jQuery UI 1.14 in alongside 1.13 | n/a — dependency churn; jQuery UI removed | — |
+| `9661b3f5` | Bump github/codeql-action from 2 to 4 | n/a — CI churn, Dependabot's job here | — |
+| `7c425514` | Have Dependabot widen the npm ranges and leave jquery and carrierwave majors | n/a — upstream's Dependabot config | — |
+| `e6643bf5` | Accept Action Text and Active Storage 8 in the npm package | n/a — no npm package here | — |
+| `d5094ab4` | Bump sass from 1.103.1 to 1.108.2 | n/a — dependency churn; no sass build | — |
+| `f4992c21` | Leave out the page under Kaminari's name from the list and history links | partly relevant — `param_name` half n/a (geared_pagination, always `page`); history sort links keep `page` | [#152](https://github.com/6temes/rails_admin_next/issues/152) |
+| `d48ba949` | Open the nested tab before editing its field in the nested many spec | n/a — the fork's spec fills a visible field, no `visible: false` fill_in; cuprite 0.20.1 passes | — |
+| `b800a2f1` | Give permit_all_parameters back as it was after the datetime sanitizing spec | relevant — two controller-spec contexts force it to `true` in `after`; default is `false` | [#155](https://github.com/6temes/rails_admin_next/issues/155) |
+| `fbf5ed50` | Carry the params through the search forms as hidden fields only | relevant — measured: history search drops sort; `param_name` part n/a | [#151](https://github.com/6temes/rails_admin_next/issues/151), [#152](https://github.com/6temes/rails_admin_next/issues/152) |
+| `893306d1` | Keep index filter form scope and sort across GET submit | relevant — measured: list search lands on `?query=` alone, scope and sort lost | [#151](https://github.com/6temes/rails_admin_next/issues/151) |
+| `3ccf3a3f` | Pin a configured type change keeping the field in the section | relevant — measured: `configure :manager, :enum` drops it from `include_fields` | [#153](https://github.com/6temes/rails_admin_next/issues/153) |
+| `325987ab` | Keep the place a field had when its type is overridden | relevant — measured: retyped field reordered last in the edit section | [#153](https://github.com/6temes/rails_admin_next/issues/153) |
+| `fae32ede` | Leave the attachments a failed save left unsaved out of a has_many_attached field | relevant — measured: `ArgumentError` on `resource_url` for unsaved attachments | [#154](https://github.com/6temes/rails_admin_next/issues/154) |
+| `f1e31577` | dont try to generate blob.signed_url when attachment is not saved | relevant — measured: new form re-render after failed save with a file is a 500 | [#154](https://github.com/6temes/rails_admin_next/issues/154) |
+| `78561ba7` | Bump actions/setup-node from 4 to 7 | n/a — CI churn; no Node step | — |
+| `a2d1fd3a` | Bump actions/checkout from 3 to 7 | n/a — CI churn, Dependabot's job here | — |
+| `c38b34b3` | Stop Dependabot asking to widen the json requirement | n/a — upstream's Dependabot config | — |
+| `476b839d` | Fail the build when the Appraisal gemfiles are out of date | n/a — no Appraisal here | — |
+| `95de3389` | Stop the editor examples stubbing a logger that is gone | n/a — CDN editor examples removed (zero-CDN) | — |
+| `b3788c52` | Pin and update the editors RailsAdmin loads | n/a — no CDN-served editors; Trix comes from the host | — |
+| `ca6b4cb2` | test(cuprite): replace ConsoleLogger with Ferrum's console API | n/a — the same Ferrum-thread hang was fixed by filtering in #149 | — |
+| `d96fb4d9` | Pass flags, and nothing else, in MAKEFLAGS | n/a — upstream's workflow sets MAKEFLAGS; this fork's CI doesn't | — |
 | `2dfd05f1` | Test ferrum 0.19.2 with flatten mode on JRuby | n/a — JRuby leg over Appraisal gemfiles; neither exists here | — |
 | `bf8f645c` | Replace nested_form with RailsAdmin's own nested form implementation | partly relevant — per-controller `<template>` and button controls already here; unsaved-row remove, self-reference recursion, placeholder collision and the dummy belongs_to still apply | [#73](https://github.com/6temes/rails_admin_next/issues/73) |
 | `6e27f4d3` | Let the adapter narrow a scope, instead of merging it here | n/a — one AR adapter; the controller's merge is already its vocabulary, no behaviour change | — |
