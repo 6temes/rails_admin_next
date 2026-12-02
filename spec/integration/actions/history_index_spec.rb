@@ -174,12 +174,17 @@ RSpec.describe "HistoryIndex action", type: :request, active_record: true do
     expect(link_target(page.current_url)).to eq [history_show_path(model_name: "paper_trail_test", id: paper_trail_test.id), {"query" => "update", "sort" => "username"}]
   end
 
-  it "drops the page from the column sort links", :aggregate_failures do
+  it "builds the column sort links from the query string alone, without the page" do
     visit history_index_path(model_name: "paper_trail_test", query: "update", page: 2)
 
-    _path, query = link_target(find("th.header.message")["data-href"])
-    expect(query).to include("query" => "update", "sort" => "message")
-    expect(query).not_to have_key("page")
+    expect(find("th.header.message")["data-href"]).to eq "/admin/paper_trail_test/history?query=update&sort=message"
+  end
+
+  it "keeps the record id in the path, not the query, of one record's column sort links", :aggregate_failures do
+    visit history_show_path(model_name: "paper_trail_test", id: paper_trail_test.id, sort: "message")
+
+    expect(find("th.header.message")["data-href"]).to eq "/admin/paper_trail_test/#{paper_trail_test.id}/history?sort=message&sort_reverse=true"
+    expect(find("th.header.created_at")["data-href"]).to eq "/admin/paper_trail_test/#{paper_trail_test.id}/history?sort=created_at"
   end
 
   it "supports sorting", js: true do
