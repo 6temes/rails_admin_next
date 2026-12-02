@@ -29,15 +29,15 @@ Commits are listed newest first, as `git log` reports them.
 | `7c425514` | Have Dependabot widen the npm ranges and leave jquery and carrierwave majors | n/a — upstream's Dependabot config | — |
 | `e6643bf5` | Accept Action Text and Active Storage 8 in the npm package | n/a — no npm package here | — |
 | `d5094ab4` | Bump sass from 1.103.1 to 1.108.2 | n/a — dependency churn; no sass build | — |
-| `f4992c21` | Leave out the page under Kaminari's name from the list and history links | partly relevant — `param_name` half n/a (geared_pagination, always `page`); history sort links keep `page` | [#152](https://github.com/6temes/rails_admin_next/issues/152) |
+| `f4992c21` | Leave out the page under Kaminari's name from the list and history links | partly adapted — history sort links now drop `page`; the Kaminari `param_name` half is n/a (geared_pagination always reads `page`) | [#158](https://github.com/6temes/rails_admin_next/pull/158) |
 | `d48ba949` | Open the nested tab before editing its field in the nested many spec | n/a — the fork's spec fills a visible field, no `visible: false` fill_in; cuprite 0.20.1 passes | — |
-| `b800a2f1` | Give permit_all_parameters back as it was after the datetime sanitizing spec | relevant — two controller-spec contexts force it to `true` in `after`; default is `false` | [#155](https://github.com/6temes/rails_admin_next/issues/155) |
-| `fbf5ed50` | Carry the params through the search forms as hidden fields only | relevant — measured: history search drops sort; `param_name` part n/a | [#151](https://github.com/6temes/rails_admin_next/issues/151), [#152](https://github.com/6temes/rails_admin_next/issues/152) |
-| `893306d1` | Keep index filter form scope and sort across GET submit | relevant — measured: list search lands on `?query=` alone, scope and sort lost | [#151](https://github.com/6temes/rails_admin_next/issues/151) |
-| `3ccf3a3f` | Pin a configured type change keeping the field in the section | relevant — measured: `configure :manager, :enum` drops it from `include_fields` | [#153](https://github.com/6temes/rails_admin_next/issues/153) |
-| `325987ab` | Keep the place a field had when its type is overridden | relevant — measured: retyped field reordered last in the edit section | [#153](https://github.com/6temes/rails_admin_next/issues/153) |
-| `fae32ede` | Leave the attachments a failed save left unsaved out of a has_many_attached field | relevant — measured: `ArgumentError` on `resource_url` for unsaved attachments | [#154](https://github.com/6temes/rails_admin_next/issues/154) |
-| `f1e31577` | dont try to generate blob.signed_url when attachment is not saved | relevant — measured: new form re-render after failed save with a file is a 500 | [#154](https://github.com/6temes/rails_admin_next/issues/154) |
+| `b800a2f1` | Give permit_all_parameters back as it was after the datetime sanitizing spec | adapted — both contexts save and restore the setting; suite green at the default | [#157](https://github.com/6temes/rails_admin_next/pull/157) |
+| `fbf5ed50` | Carry the params through the search forms as hidden fields only | adapted — list and history search forms carry params as hidden fields; `param_name` part n/a | [#158](https://github.com/6temes/rails_admin_next/pull/158) |
+| `893306d1` | Keep index filter form scope and sort across GET submit | adapted — list search keeps scope and sort, starts on page 1 | [#158](https://github.com/6temes/rails_admin_next/pull/158) |
+| `3ccf3a3f` | Pin a configured type change keeping the field in the section | adapted — `configure` with a type keeps the field in `include_fields` | [#156](https://github.com/6temes/rails_admin_next/pull/156) |
+| `325987ab` | Keep the place a field had when its type is overridden | adapted — the retyped field takes over `defined` and `order` | [#156](https://github.com/6temes/rails_admin_next/pull/156) |
+| `fae32ede` | Leave the attachments a failed save left unsaved out of a has_many_attached field | adapted — diverges: filters on the blob being stored, not the attachment record, see below | [#159](https://github.com/6temes/rails_admin_next/pull/159) |
+| `f1e31577` | dont try to generate blob.signed_url when attachment is not saved | adapted — diverges: filters on the blob being stored, not the attachment record, see below | [#159](https://github.com/6temes/rails_admin_next/pull/159) |
 | `78561ba7` | Bump actions/setup-node from 4 to 7 | n/a — CI churn; no Node step | — |
 | `a2d1fd3a` | Bump actions/checkout from 3 to 7 | n/a — CI churn, Dependabot's job here | — |
 | `c38b34b3` | Stop Dependabot asking to widen the json requirement | n/a — upstream's Dependabot config | — |
@@ -154,6 +154,8 @@ Where a port deliberately differs from upstream's own patch. Each is correct *fo
 - `between` reads its value array by index, so removing an element shifts the range ends. Measured: `["ignored", "_discard", "20"]` became a `>= 20` filter where it had been `<= 20`.
 - An array that arrived empty is not an array the strip emptied. A date filter legitimately submits `{v: [], o: "today"}`, carrying its meaning in the operator alone; returning early on any empty array breaks it.
 - Upstream's client-side half is deliberately not ported. `filter_box_controller` here sets `disabled` on the sentinel options in multi-select mode, not merely `hidden`, and a disabled `<option>` is excluded from form submission — a stronger guarantee than upstream's deselect.
+
+**Unsaved Active Storage attachments are left out by whether the blob is stored** (from `f1e31577` and `fae32ede`), not by whether the attachment record is new, which is upstream's test. After a failed save, a direct upload has an unsaved attachment pointing at a blob that is already stored, with a signed id the form must carry back on resubmit. Upstream's check drops that file; this fork keeps it and drops only files whose blob was never uploaded ([#159](https://github.com/6temes/rails_admin_next/pull/159)).
 
 **The engine's stylesheet and style-preload tags carry the CSP nonce** (from `1f681b48`), but `csp_meta_tag` does not ship. Turbo reads that meta to re-nonce scripts it re-activates, and this engine renders no body script for it to re-activate; the nonce generator here is also per-request random, which a cached Turbo snapshot would carry stale. Adding the meta wants that generator decision alongside it.
 
