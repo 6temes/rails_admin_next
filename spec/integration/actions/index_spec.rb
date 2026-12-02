@@ -1151,6 +1151,14 @@ RSpec.describe "Index action", type: :request do
       is_expected.to have_no_content(@teams[3].name)
     end
 
+    it "keeps the scope and sort, and starts on page 1, when searching" do
+      visit index_path(model_name: "team", scope: "white", sort: "name", sort_reverse: "true", page: 2)
+      fill_in "query", with: "Alpha"
+      click_button "Refresh"
+
+      expect(link_target(page.current_url)).to eq [index_path(model_name: "team"), {"query" => "Alpha", "scope" => "white", "sort" => "name", "sort_reverse" => "true"}]
+    end
+
     it "shows all records instead when scope not in list" do
       visit index_path(model_name: "team", scope: "green")
       is_expected.to have_content(@teams[0].name)

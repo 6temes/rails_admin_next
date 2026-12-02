@@ -5,6 +5,7 @@
 <% sort_reverse = params[:sort_reverse] %>
 <% path_method = params[:id] ? "history_show_path" : "history_index_path" %>
 <%= form_tag("", method: "get", class: "search form-inline") do %>
+  <%= hidden_fields_for params.except(:page, :query, :id) %>
   <div class="card mb-3 p-3 bg-light">
     <div class="row">
       <div class="col-sm-6">
@@ -31,7 +32,7 @@
         <% property_name = column[:property_name] %>
         <% selected = (sort == property_name) %>
         <% sort_direction = (sort_reverse ? "headerSortUp" : "headerSortDown" if selected) %>
-        <% sort_location = send(path_method, params.except("sort_reverse").merge(model_name: @abstract_model.to_param, sort: property_name).merge(selected && sort_reverse != "true" ? {sort_reverse: "true"} : {})) %>
+        <% sort_location = send(path_method, params.except("sort_reverse", "page").merge(model_name: @abstract_model.to_param, sort: property_name).merge(selected && sort_reverse != "true" ? {sort_reverse: "true"} : {})) %>
         <th class="header <%= column[:css_class] %> <%= sort_direction if selected %>" data-href="<%= sort_location %>">
           <%= column[:link_text] %>
         </th>
