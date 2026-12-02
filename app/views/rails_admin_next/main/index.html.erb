@@ -48,7 +48,9 @@
 </style>
 
 <div id="list">
-  <%= form_tag(index_path(params.except(*%w[page f query])), method: :get) do %>
+  <%= form_tag(index_path, method: :get) do %>
+    <%# list_params drops a sort equal to the default; an explicitly chosen one must stay selected. %>
+    <%= hidden_fields_for params.except(:page, :f, :query, :model_name).merge({sort:}.compact) %>
     <div class="card mb-3 p-3 bg-light">
       <div class="row" data-controller="filter-box" data-options="<%= ordered_filter_options.to_json %>" id="filters_box"></div>
       <hr class="filters_box"/>

@@ -419,9 +419,15 @@ RSpec.describe RailsAdminNext::MainController, type: :controller do
 
   describe "sanitize_params_for!" do
     context "with datetime" do
-      before do
+      around do |example|
+        previous = ActionController::Parameters.permit_all_parameters
         ActionController::Parameters.permit_all_parameters = false
+        example.run
+      ensure
+        ActionController::Parameters.permit_all_parameters = previous
+      end
 
+      before do
         RailsAdminNext.config Comment do
           configure :created_at do
             show
@@ -456,10 +462,6 @@ RSpec.describe RailsAdminNext::MainController, type: :controller do
           }
         )
         controller.send(:sanitize_params_for!, :create, RailsAdminNext.config(FieldTest), controller.params["field_test"])
-      end
-
-      after do
-        ActionController::Parameters.permit_all_parameters = true
       end
 
       it "sanitize params recursively in nested forms" do
@@ -540,12 +542,12 @@ RSpec.describe RailsAdminNext::MainController, type: :controller do
     # to a has_many that the config expects as {idx => {…}}); the sanitizer must still drop unallowed
     # keys for every shape, so a future "cleanup to params.permit" can't drift which keys survive.
     context "against cardinality-flip mass-assignment" do
-      before do
+      around do |example|
+        previous = ActionController::Parameters.permit_all_parameters
         ActionController::Parameters.permit_all_parameters = false
-      end
-
-      after do
-        ActionController::Parameters.permit_all_parameters = true
+        example.run
+      ensure
+        ActionController::Parameters.permit_all_parameters = previous
       end
 
       it "drops a crafted unallowed key from a correctly-shaped nested record" do

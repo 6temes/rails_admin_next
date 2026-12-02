@@ -936,6 +936,20 @@ RSpec.describe "Index action", type: :request do
       end
     end
 
+    it "keeps an explicitly chosen default sort, and drops a model_name, when searching" do
+      RailsAdminNext.config Player do
+        list do
+          sort_by :name
+        end
+      end
+      visit "/admin/player?sort=name&model_name=player"
+      fill_in "query", with: "Jackie"
+      click_button "Refresh"
+
+      expect(link_target(page.current_url)).to eq [index_path(model_name: "player"), {"query" => "Jackie", "sort" => "name"}]
+      is_expected.to have_css("th.name_field.headerSortDown")
+    end
+
     it "can be activated by clicking the table header", js: true do
       visit index_path(model_name: "player")
       find("th.header", text: "Name").trigger("click")
@@ -1149,6 +1163,14 @@ RSpec.describe "Index action", type: :request do
       is_expected.to have_no_content(@teams[1].name)
       is_expected.to have_content(@teams[2].name)
       is_expected.to have_no_content(@teams[3].name)
+    end
+
+    it "keeps the scope and sort, and starts on page 1, when searching" do
+      visit index_path(model_name: "team", scope: "white", sort: "name", sort_reverse: "true", page: 2)
+      fill_in "query", with: "Alpha"
+      click_button "Refresh"
+
+      expect(link_target(page.current_url)).to eq [index_path(model_name: "team"), {"query" => "Alpha", "scope" => "white", "sort" => "name", "sort_reverse" => "true"}]
     end
 
     it "shows all records instead when scope not in list" do
