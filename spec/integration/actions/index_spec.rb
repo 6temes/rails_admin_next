@@ -936,6 +936,20 @@ RSpec.describe "Index action", type: :request do
       end
     end
 
+    it "keeps an explicitly chosen default sort, and drops a model_name, when searching" do
+      RailsAdminNext.config Player do
+        list do
+          sort_by :name
+        end
+      end
+      visit "/admin/player?sort=name&model_name=player"
+      fill_in "query", with: "Jackie"
+      click_button "Refresh"
+
+      expect(link_target(page.current_url)).to eq [index_path(model_name: "player"), {"query" => "Jackie", "sort" => "name"}]
+      is_expected.to have_css("th.name_field.headerSortDown")
+    end
+
     it "can be activated by clicking the table header", js: true do
       visit index_path(model_name: "player")
       find("th.header", text: "Name").trigger("click")
