@@ -49,7 +49,45 @@ RSpec.describe "ActiveStorage field", type: :request, active_record: true do
       click_button "Save"
       is_expected.to have_content "Field test failed to be created"
       is_expected.to have_css "input[type=file][name='field_test[active_storage_asset]'][required]"
+      is_expected.to have_content "The file you chose was not saved"
       expect(FieldTest.count).to eq 0
+    end
+  end
+
+  describe "a failed edit of a record with a stored file" do
+    before do
+      RailsAdminNext.config FieldTest do
+        edit do
+          field :string_field
+          field :active_storage_asset
+        end
+      end
+      field_test.active_storage_asset.attach(io: File.open(file_path("test.jpg")), filename: "stored.jpg", content_type: "image/jpeg")
+      visit edit_path(model_name: "field_test", id: field_test.id)
+      fill_in "String field", with: "Invalid"
+    end
+
+    it "shows the stored file with its delete button and asks for the replacement again" do
+      attach_file "Active storage asset", file_path("test.jpg")
+      click_button "Save"
+      is_expected.to have_content "Field test failed to be updated"
+      is_expected.to have_css "a[href*='stored.jpg']"
+      is_expected.to have_css ".btn-remove-image"
+      is_expected.to have_content "The file you chose was not saved"
+      expect(field_test.reload.active_storage_asset.filename.to_s).to eq "stored.jpg"
+    end
+
+    it "shows the stored file without the hint when no file was picked" do
+      click_button "Save"
+      is_expected.to have_content "Field test failed to be updated"
+      is_expected.to have_css "a[href*='stored.jpg']"
+      is_expected.to have_css ".btn-remove-image"
+      is_expected.not_to have_content "The file you chose was not saved"
+    end
+
+    it "shows no hint on a freshly opened form" do
+      is_expected.to have_css ".btn-remove-image"
+      is_expected.not_to have_content "The file you chose was not saved"
     end
   end
 end

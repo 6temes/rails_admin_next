@@ -46,22 +46,44 @@ module RailsAdminNext
           end
 
           def resource_url(thumb = false)
-            return nil unless value
+            attachment = value
+            return nil unless attachment
 
-            if thumb && value.representable?
+            if thumb && attachment.representable?
               thumb = thumb_method if thumb == true
-              representation = value.representation(thumb)
+              representation = attachment.representation(thumb)
               Rails.application.routes.url_helpers.rails_blob_representation_path(
                 representation.blob.signed_id, representation.variation.key, representation.blob.filename, only_path: true
               )
             else
-              Rails.application.routes.url_helpers.rails_blob_path(value, only_path: true)
+              Rails.application.routes.url_helpers.rails_blob_path(attachment, only_path: true)
             end
           end
 
           def value
-            attachment = super
-            attachment if attachment&.attached? && attachment.blob.persisted?
+            attachment = pending_attachment
+            return unless attachment&.attached?
+
+            attachment.blob.persisted? ? attachment : stored_attachment
+          end
+
+          def discarded_upload?
+            attachment = pending_attachment
+            attachment&.attached? && !attachment.blob.persisted?
+          end
+
+          private
+
+          def pending_attachment
+            bindings[:object].safe_send(name)
+          end
+
+          def stored_attachment
+            record = bindings[:object]
+            return unless record.persisted?
+
+            attachment = record.class.find(record.id_in_database).public_send(name)
+            attachment if attachment.attached?
           end
         end
       end

@@ -80,6 +80,10 @@ module RailsAdminNext
           def virtual?
             true
           end
+
+          def discarded_upload?
+            false
+          end
         end
       end
     end
