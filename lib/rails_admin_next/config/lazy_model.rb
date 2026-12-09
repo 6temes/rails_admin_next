@@ -6,18 +6,21 @@ require "rails_admin_next/config/model"
 module RailsAdminNext
   module Config
     class LazyModel < BasicObject
+      # Concurrent first requests would otherwise each evaluate the deferred
+      # blocks against the same Config::Model. Shared across models because a
+      # config block can configure another model, and per-model locks taken in
+      # opposite orders deadlock. Reentrant because a config block may reach
+      # this lazy model again.
+      LOCK = ::Monitor.new
+
       def initialize(entity, &block)
         @entity = entity
         @deferred_blocks = [*block]
         @initialized = false
-        # Concurrent first requests would otherwise each evaluate the deferred
-        # blocks against the same Config::Model. Reentrant because a config
-        # block may reach this lazy model again.
-        @lock = ::Monitor.new
       end
 
       def add_deferred_block(&block)
-        @lock.synchronize do
+        LOCK.synchronize do
           if @initialized
             @model.instance_eval(&block)
           else
@@ -29,7 +32,7 @@ module RailsAdminNext
       def target
         return @model if @initialized
 
-        @lock.synchronize { initialize_model }
+        LOCK.synchronize { initialize_model }
       end
 
       def method_missing(method_name, *, &)

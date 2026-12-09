@@ -49,6 +49,30 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
 
       expect(evaluations).to eq 1
     end
+
+    it "does not deadlock when racing models configure each other" do
+      entered = Queue.new
+      release = Queue.new
+      player = nil
+      team = RailsAdminNext::Config::LazyModel.new(:Team) do
+        entered << true
+        release.pop
+        player.add_deferred_block { register_instance_option("from_team") }
+      end
+      player = RailsAdminNext::Config::LazyModel.new(:Player) do
+        team.add_deferred_block { register_instance_option("from_player") }
+      end
+
+      first = Thread.new { team.target }
+      entered.pop
+      second = Thread.new { player.target }
+      Thread.pass until second.stop?
+      release << true
+      joined = [first.join(2), second.join(2)]
+      [first, second].each(&:kill)
+
+      expect(joined).to all(be_a(Thread))
+    end
   end
 
   describe "#add_deferred_block" do
