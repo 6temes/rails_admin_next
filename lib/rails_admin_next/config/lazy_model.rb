@@ -8,7 +8,7 @@ module RailsAdminNext
     class LazyModel < BasicObject
       # Concurrent first requests would otherwise each evaluate the deferred
       # blocks against the same Config::Model. Shared across models because a
-      # config block can configure another model, and per-model locks taken in
+      # config block can read another model, and per-model locks taken in
       # opposite orders deadlock. Reentrant because a config block may reach
       # this lazy model again.
       LOCK = ::Monitor.new
@@ -16,16 +16,17 @@ module RailsAdminNext
       def initialize(entity, &block)
         @entity = entity
         @deferred_blocks = [*block]
-        # Guards only the queue, never a config block, so a class body adding a
-        # block while another thread holds LOCK and waits on that class's
-        # autoload can still finish.
+        # Guards only the queue, never a config block. Adding a block never
+        # takes LOCK, so a class body adding one while another thread holds
+        # LOCK and waits on that class's autoload can still finish.
         @queue_lock = ::Thread::Mutex.new
         @initialized = false
+        @draining = false
       end
 
       def add_deferred_block(&block)
         queued = @queue_lock.synchronize { @deferred_blocks << block unless @initialized }
-        LOCK.synchronize { @model.instance_eval(&block) } unless queued
+        @model.instance_eval(&block) unless queued
       end
 
       def target
@@ -50,6 +51,14 @@ module RailsAdminNext
 
       def initialize_model(model)
         @model ||= model
+        # A config block reaching this model again gets it as configured so
+        # far; only the outermost call may mark it initialized.
+        drain_deferred_blocks unless @draining
+        @model
+      end
+
+      def drain_deferred_blocks
+        @draining = true
         # When evaluating multiple configuration blocks, the order of
         # execution is important. As one would expect (in my opinion),
         # options defined within a resource should take precedence over
@@ -82,11 +91,11 @@ module RailsAdminNext
         # blocks defined within a model class.
         #
         # Drained in batches: a block may add another while it runs.
-        while (blocks = next_deferred_blocks)
-          pending = blocks
-            .partition { |block| block.source_location.first =~ %r{config/initializers} }
-            .flatten
+        while (pending = next_deferred_blocks)
           begin
+            pending = pending
+              .partition { |block| block.source_location.first =~ %r{config/initializers} }
+              .flatten
             until pending.empty?
               @model.instance_eval(&pending.first)
               pending.shift
@@ -97,7 +106,8 @@ module RailsAdminNext
             @queue_lock.synchronize { @deferred_blocks.unshift(*pending) } if pending.any?
           end
         end
-        @model
+      ensure
+        @draining = false
       end
 
       def next_deferred_blocks

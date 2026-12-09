@@ -157,6 +157,24 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
 
         expect(join_all([loader, reader])).to all(be_a(Thread))
       end
+
+      it "does not deadlock when the class body configures an initialized model" do
+        probe = {entered: Queue.new, release: Queue.new.tap { releases << it }}
+        probe[:lazy_model] = RailsAdminNext::Config::LazyModel.new(:Player)
+        probe[:lazy_model].target
+        team = RailsAdminNext::Config::LazyModel.new(:Team) { LazyModelAutoloadProbe }
+
+        loader = worker do
+          Thread.current[:lazy_model_probe] = probe
+          LazyModelAutoloadProbe
+        end
+        wait_for(probe[:entered])
+        reader = worker { team.target }
+        wait_until_stopped(reader)
+        probe[:release] << true
+
+        expect(join_all([loader, reader])).to all(be_a(Thread))
+      end
     end
   end
 
@@ -196,6 +214,28 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
 
       expect(attempts).to eq 2
       expect(evaluated).to be true
+    end
+
+    it "keeps the model uninitialized while a nested target call returns early" do
+      attempts = 0
+      evaluated = false
+      lazy_model = RailsAdminNext::Config::LazyModel.new(:Team) { lazy_model.target }
+      lazy_model.add_deferred_block do
+        raise "broken config" if (attempts += 1) == 1
+        evaluated = true
+      end
+
+      expect { lazy_model.target }.to raise_error("broken config")
+      lazy_model.target
+
+      expect(evaluated).to be true
+    end
+
+    it "keeps the blocks when ordering them fails" do
+      subject.add_deferred_block(&:hide)
+
+      expect { subject.target }.to raise_error(NoMethodError)
+      expect { subject.target }.to raise_error(NoMethodError)
     end
   end
 
