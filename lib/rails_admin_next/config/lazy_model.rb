@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "monitor"
 require "rails_admin_next/config/model"
 
 module RailsAdminNext
@@ -9,17 +10,39 @@ module RailsAdminNext
         @entity = entity
         @deferred_blocks = [*block]
         @initialized = false
+        # Concurrent first requests would otherwise each evaluate the deferred
+        # blocks against the same Config::Model. Reentrant because a config
+        # block may reach this lazy model again.
+        @lock = ::Monitor.new
       end
 
       def add_deferred_block(&block)
-        if @initialized
-          @model.instance_eval(&block)
-        else
-          @deferred_blocks << block
+        @lock.synchronize do
+          if @initialized
+            @model.instance_eval(&block)
+          else
+            @deferred_blocks << block
+          end
         end
       end
 
       def target
+        return @model if @initialized
+
+        @lock.synchronize { initialize_model }
+      end
+
+      def method_missing(method_name, *, &)
+        target.send(method_name, *, &)
+      end
+
+      def respond_to_missing?(method_name, include_private = false)
+        super || target.respond_to?(method_name, include_private)
+      end
+
+      private
+
+      def initialize_model
         @model ||= ::RailsAdminNext::Config::Model.new(@entity)
         # When evaluating multiple configuration blocks, the order of
         # execution is important. As one would expect (in my opinion),
@@ -60,14 +83,6 @@ module RailsAdminNext
         end
         @initialized = true
         @model
-      end
-
-      def method_missing(method_name, *, &)
-        target.send(method_name, *, &)
-      end
-
-      def respond_to_missing?(method_name, include_private = false)
-        super || target.respond_to?(method_name, include_private)
       end
     end
   end

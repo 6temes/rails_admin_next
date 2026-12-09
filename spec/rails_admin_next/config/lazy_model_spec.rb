@@ -25,6 +25,32 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
     end
   end
 
+  describe "#target" do
+    it "evaluates the deferred blocks once when threads race on a cold model" do
+      entered = Queue.new
+      release = Queue.new
+      evaluations = 0
+      lazy_model = RailsAdminNext::Config::LazyModel.new(:Team) do
+        evaluations += 1
+        if evaluations == 1
+          entered << true
+          release.pop
+        end
+      end
+
+      first = Thread.new { lazy_model.target }
+      entered.pop
+      second = Thread.new { lazy_model.target }
+      # Either the second thread waits on the lock, or it has already run the
+      # blocks itself and finished.
+      Thread.pass until second.status == "sleep" || second.status == false
+      release << true
+      [first, second].each(&:join)
+
+      expect(evaluations).to eq 1
+    end
+  end
+
   describe "#add_deferred_block" do
     let(:another_block) { proc { register_instance_option("parameter2") } }
 
