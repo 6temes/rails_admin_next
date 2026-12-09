@@ -57,28 +57,30 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
       workers.each { it.kill.join(2) }
     end
 
-    it "evaluates the deferred blocks once when threads race on a cold model" do
+    it "configures a cold model once, before any racing thread gets it" do
       entered = Queue.new
       release = Queue.new.tap { releases << it }
       evaluations = 0
+      configured = false
       lazy_model = RailsAdminNext::Config::LazyModel.new(:Team) do
         evaluations += 1
         if evaluations == 1
           entered << true
           release.pop
         end
+        configured = true
       end
 
       first = worker { lazy_model.target }
       wait_for(entered)
-      second = worker { lazy_model.target }
-      # Either the second thread waits on the lock, or it has already run the
-      # blocks itself and finished.
+      second = worker { lazy_model.target.then { configured } }
+      # Either the second thread waits on the lock, or it has already returned.
       wait_until_stopped(second)
       release << true
 
       expect(join_all([first, second])).to all(be_a(Thread))
       expect(evaluations).to eq 1
+      expect(second.value).to be true
     end
 
     it "does not deadlock when racing models configure each other" do
@@ -138,6 +140,23 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
 
         expect(join_all([loader, reader])).to all(be_a(Thread))
       end
+
+      it "does not deadlock when another model's config block references the class" do
+        probe = {entered: Queue.new, release: Queue.new.tap { releases << it }}
+        probe[:lazy_model] = RailsAdminNext::Config::LazyModel.new("LazyModelAutoloadProbe")
+        team = RailsAdminNext::Config::LazyModel.new(:Team) { LazyModelAutoloadProbe }
+
+        loader = worker do
+          Thread.current[:lazy_model_probe] = probe
+          LazyModelAutoloadProbe
+        end
+        wait_for(probe[:entered])
+        reader = worker { team.target }
+        wait_until_stopped(reader)
+        probe[:release] << true
+
+        expect(join_all([loader, reader])).to all(be_a(Thread))
+      end
     end
   end
 
@@ -153,6 +172,17 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
       subject.target
       expect_any_instance_of(RailsAdminNext::Config::Model).to receive(:register_instance_option).with("parameter2")
       subject.add_deferred_block(&another_block)
+    end
+
+    it "evaluates a block added while the model's own deferred blocks run" do
+      evaluated = false
+      lazy_model = RailsAdminNext::Config::LazyModel.new(:Team) do
+        lazy_model.add_deferred_block { evaluated = true }
+      end
+
+      lazy_model.target
+
+      expect(evaluated).to be true
     end
   end
 

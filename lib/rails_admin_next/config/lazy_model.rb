@@ -16,17 +16,16 @@ module RailsAdminNext
       def initialize(entity, &block)
         @entity = entity
         @deferred_blocks = [*block]
+        # Guards only the queue, never a config block, so a class body adding a
+        # block while another thread holds LOCK and waits on that class's
+        # autoload can still finish.
+        @queue_lock = ::Thread::Mutex.new
         @initialized = false
       end
 
       def add_deferred_block(&block)
-        LOCK.synchronize do
-          if @initialized
-            @model.instance_eval(&block)
-          else
-            @deferred_blocks << block
-          end
-        end
+        queued = @queue_lock.synchronize { @deferred_blocks << block unless @initialized }
+        LOCK.synchronize { @model.instance_eval(&block) } unless queued
       end
 
       def target
@@ -81,15 +80,26 @@ module RailsAdminNext
         # Thus, sort all blocks to execute for a resource by Proc.source_path,
         # to guarantee that blocks from 'config/initializers' evaluate before
         # blocks defined within a model class.
-        unless @deferred_blocks.empty?
-          @deferred_blocks
+        #
+        # Drained in batches: a block may add another while it runs.
+        while (blocks = next_deferred_blocks)
+          blocks
             .partition { |block| block.source_location.first =~ %r{config/initializers} }
             .flatten
             .each { |block| @model.instance_eval(&block) }
-          @deferred_blocks = []
         end
-        @initialized = true
         @model
+      end
+
+      def next_deferred_blocks
+        @queue_lock.synchronize do
+          if @deferred_blocks.empty?
+            @initialized = true
+            nil
+          else
+            @deferred_blocks.slice!(0..)
+          end
+        end
       end
     end
   end
