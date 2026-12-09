@@ -26,6 +26,25 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
   end
 
   describe "#target" do
+    def wait_for(queue)
+      queue.pop(timeout: 2) || raise("timed out waiting for a worker thread")
+    end
+
+    def wait_until_stopped(thread)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 2
+      until thread.stop?
+        raise "timed out waiting for #{thread.inspect} to block" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+
+        Thread.pass
+      end
+    end
+
+    def join_all(threads)
+      threads.map { |thread| thread.join(2) }
+    ensure
+      threads.each(&:kill)
+    end
+
     it "evaluates the deferred blocks once when threads race on a cold model" do
       entered = Queue.new
       release = Queue.new
@@ -39,14 +58,14 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
       end
 
       first = Thread.new { lazy_model.target }
-      entered.pop
+      wait_for(entered)
       second = Thread.new { lazy_model.target }
       # Either the second thread waits on the lock, or it has already run the
       # blocks itself and finished.
-      Thread.pass until second.stop?
+      wait_until_stopped(second)
       release << true
-      [first, second].each(&:join)
 
+      expect(join_all([first, second])).to all(be_a(Thread))
       expect(evaluations).to eq 1
     end
 
@@ -64,14 +83,49 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
       end
 
       first = Thread.new { team.target }
-      entered.pop
+      wait_for(entered)
       second = Thread.new { player.target }
-      Thread.pass until second.stop?
+      wait_until_stopped(second)
       release << true
-      joined = [first.join(2), second.join(2)]
-      [first, second].each(&:kill)
 
-      expect(joined).to all(be_a(Thread))
+      expect(join_all([first, second])).to all(be_a(Thread))
+    end
+
+    context "when another thread is autoloading the model class" do
+      let(:probe_file) { File.join(Dir.mktmpdir, "lazy_model_autoload_probe.rb") }
+
+      before do
+        File.write(probe_file, <<~RUBY)
+          class LazyModelAutoloadProbe
+            probe = Thread.current[:lazy_model_probe]
+            probe[:entered] << true
+            probe[:release].pop
+            probe[:lazy_model].add_deferred_block { register_instance_option("from_class_body") }
+          end
+        RUBY
+        Object.autoload(:LazyModelAutoloadProbe, probe_file)
+      end
+
+      after do
+        Object.send(:remove_const, :LazyModelAutoloadProbe) if Object.const_defined?(:LazyModelAutoloadProbe, false)
+        FileUtils.rm_rf(File.dirname(probe_file))
+      end
+
+      it "does not deadlock when the class body adds a config block" do
+        probe = {entered: Queue.new, release: Queue.new}
+        probe[:lazy_model] = RailsAdminNext::Config::LazyModel.new("LazyModelAutoloadProbe")
+
+        loader = Thread.new do
+          Thread.current[:lazy_model_probe] = probe
+          LazyModelAutoloadProbe
+        end
+        wait_for(probe[:entered])
+        reader = Thread.new { probe[:lazy_model].target }
+        wait_until_stopped(reader)
+        probe[:release] << true
+
+        expect(join_all([loader, reader])).to all(be_a(Thread))
+      end
     end
   end
 

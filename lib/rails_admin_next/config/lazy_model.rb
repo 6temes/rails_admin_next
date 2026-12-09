@@ -32,7 +32,11 @@ module RailsAdminNext
       def target
         return @model if @initialized
 
-        LOCK.synchronize { initialize_model }
+        # Built outside the lock because it constantizes the model: a thread
+        # autoloading that class may need the lock for the class body's
+        # config block before the constant resolves.
+        model = ::RailsAdminNext::Config::Model.new(@entity)
+        LOCK.synchronize { initialize_model(model) }
       end
 
       def method_missing(method_name, *, &)
@@ -45,8 +49,8 @@ module RailsAdminNext
 
       private
 
-      def initialize_model
-        @model ||= ::RailsAdminNext::Config::Model.new(@entity)
+      def initialize_model(model)
+        @model ||= model
         # When evaluating multiple configuration blocks, the order of
         # execution is important. As one would expect (in my opinion),
         # options defined within a resource should take precedence over
