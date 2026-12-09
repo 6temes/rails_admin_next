@@ -43,7 +43,7 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
       second = Thread.new { lazy_model.target }
       # Either the second thread waits on the lock, or it has already run the
       # blocks itself and finished.
-      Thread.pass until second.status == "sleep" || second.status == false
+      Thread.pass until second.stop?
       release << true
       [first, second].each(&:join)
 
