@@ -83,10 +83,19 @@ module RailsAdminNext
         #
         # Drained in batches: a block may add another while it runs.
         while (blocks = next_deferred_blocks)
-          blocks
+          pending = blocks
             .partition { |block| block.source_location.first =~ %r{config/initializers} }
             .flatten
-            .each { |block| @model.instance_eval(&block) }
+          begin
+            until pending.empty?
+              @model.instance_eval(&pending.first)
+              pending.shift
+            end
+          ensure
+            # A raising block stays queued, so the next call raises again
+            # instead of marking a half-configured model initialized.
+            @queue_lock.synchronize { @deferred_blocks.unshift(*pending) } if pending.any?
+          end
         end
         @model
       end

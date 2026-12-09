@@ -184,6 +184,19 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
 
       expect(evaluated).to be true
     end
+
+    it "keeps the blocks a failed evaluation did not finish" do
+      attempts = 0
+      evaluated = false
+      lazy_model = RailsAdminNext::Config::LazyModel.new(:Team) { raise "broken config" if (attempts += 1) == 1 }
+      lazy_model.add_deferred_block { evaluated = true }
+
+      expect { lazy_model.target }.to raise_error("broken config")
+      lazy_model.target
+
+      expect(attempts).to eq 2
+      expect(evaluated).to be true
+    end
   end
 
   context "when a method is defined in Kernel" do
