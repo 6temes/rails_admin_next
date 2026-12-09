@@ -41,13 +41,25 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
 
     def join_all(threads)
       threads.map { |thread| thread.join(2) }
-    ensure
-      threads.each(&:kill)
+    end
+
+    # A worker left blocked by a failed handshake would hold the shared lock
+    # and hang every later example.
+    let(:releases) { [] }
+    let(:workers) { [] }
+
+    def worker(&)
+      Thread.new(&).tap { workers << it }
+    end
+
+    after do
+      releases.each { it << true }
+      workers.each { it.kill.join(2) }
     end
 
     it "evaluates the deferred blocks once when threads race on a cold model" do
       entered = Queue.new
-      release = Queue.new
+      release = Queue.new.tap { releases << it }
       evaluations = 0
       lazy_model = RailsAdminNext::Config::LazyModel.new(:Team) do
         evaluations += 1
@@ -57,9 +69,9 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
         end
       end
 
-      first = Thread.new { lazy_model.target }
+      first = worker { lazy_model.target }
       wait_for(entered)
-      second = Thread.new { lazy_model.target }
+      second = worker { lazy_model.target }
       # Either the second thread waits on the lock, or it has already run the
       # blocks itself and finished.
       wait_until_stopped(second)
@@ -71,7 +83,7 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
 
     it "does not deadlock when racing models configure each other" do
       entered = Queue.new
-      release = Queue.new
+      release = Queue.new.tap { releases << it }
       player = nil
       team = RailsAdminNext::Config::LazyModel.new(:Team) do
         entered << true
@@ -82,9 +94,9 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
         team.add_deferred_block { register_instance_option("from_player") }
       end
 
-      first = Thread.new { team.target }
+      first = worker { team.target }
       wait_for(entered)
-      second = Thread.new { player.target }
+      second = worker { player.target }
       wait_until_stopped(second)
       release << true
 
@@ -112,15 +124,15 @@ RSpec.describe RailsAdminNext::Config::LazyModel do
       end
 
       it "does not deadlock when the class body adds a config block" do
-        probe = {entered: Queue.new, release: Queue.new}
+        probe = {entered: Queue.new, release: Queue.new.tap { releases << it }}
         probe[:lazy_model] = RailsAdminNext::Config::LazyModel.new("LazyModelAutoloadProbe")
 
-        loader = Thread.new do
+        loader = worker do
           Thread.current[:lazy_model_probe] = probe
           LazyModelAutoloadProbe
         end
         wait_for(probe[:entered])
-        reader = Thread.new { probe[:lazy_model].target }
+        reader = worker { probe[:lazy_model].target }
         wait_until_stopped(reader)
         probe[:release] << true
 
